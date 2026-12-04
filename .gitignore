@@ -51,3 +51,7 @@ pnpm-debug.log*
 *.bat
 *.cmd
 .env.example
+.vercel
+
+.vercel
+.env*
