@@ -38,7 +38,7 @@ export const LecturerDashboard = () => {
   if (loading || !data) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -59,24 +59,24 @@ export const LecturerDashboard = () => {
   return (
     <div className="space-y-6">
       {/* Faculty Profile Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-teal-900 rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-pink-600 via-rose-500 to-pink-500 rounded-2xl p-6 text-white shadow-lg shadow-pink-500/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <img
             src={lecturer.picture || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120'}
             alt={lecturer.name}
-            className="w-16 h-16 rounded-2xl border-2 border-emerald-500/60 object-cover"
+            className="w-16 h-16 rounded-2xl border-2 border-white/60 object-cover shadow-md"
           />
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-xl font-bold">{lecturer.name}</h2>
-              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/30 text-emerald-300 border border-emerald-400/40">
+              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-white/20 text-white border border-white/30">
                 {lecturer.employee_id}
               </span>
             </div>
-            <p className="text-xs text-slate-300 mt-0.5">{lecturer.department} &bull; {lecturer.qualification}</p>
+            <p className="text-xs text-pink-100 mt-0.5">{lecturer.department} &bull; {lecturer.qualification}</p>
             <div className="flex flex-wrap gap-1.5 mt-2">
               {assigned_subjects?.map((s, idx) => (
-                <span key={idx} className="px-2 py-0.5 rounded text-[10px] bg-white/10 text-emerald-200">
+                <span key={idx} className="px-2 py-0.5 rounded text-[10px] bg-white/15 text-white border border-white/20">
                   {s}
                 </span>
               ))}
@@ -86,8 +86,8 @@ export const LecturerDashboard = () => {
 
         <div className="flex items-center gap-4">
           <div className="text-right">
-            <p className="text-xs text-slate-400 uppercase font-semibold">Assigned Sections</p>
-            <p className="text-xl font-bold text-emerald-300">{assigned_sections?.join(', ') || 'All'}</p>
+            <p className="text-xs text-pink-100 uppercase font-semibold">Assigned Sections</p>
+            <p className="text-xl font-bold text-white">{assigned_sections?.join(', ') || 'All'}</p>
           </div>
         </div>
       </div>
@@ -178,7 +178,7 @@ export const LecturerDashboard = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div
           onClick={() => navigate('/lecturer/proofs')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-emerald-500 transition-all cursor-pointer flex items-center justify-between"
+          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
         >
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
@@ -196,10 +196,10 @@ export const LecturerDashboard = () => {
 
         <div
           onClick={() => navigate('/lecturer/doubts')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-emerald-500 transition-all cursor-pointer flex items-center justify-between"
+          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
         >
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-xl bg-pink-50 text-rose-600 flex items-center justify-center">
               <HelpCircle className="w-6 h-6" />
             </div>
             <div>
@@ -207,17 +207,17 @@ export const LecturerDashboard = () => {
               <p className="text-xs text-slate-500">{stats.pending_doubts} awaiting answers</p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 font-bold text-xs">
+          <span className="px-2.5 py-1 rounded-full bg-pink-100 text-rose-800 font-bold text-xs">
             {stats.pending_doubts}
           </span>
         </div>
 
         <div
           onClick={() => navigate('/lecturer/tests')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-emerald-500 transition-all cursor-pointer flex items-center justify-between"
+          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
         >
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-xl bg-rose-50 text-pink-600 flex items-center justify-center">
               <ClipboardCheck className="w-6 h-6" />
             </div>
             <div>
@@ -225,7 +225,7 @@ export const LecturerDashboard = () => {
               <p className="text-xs text-slate-500">Create & manage student tests</p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">
+          <span className="px-2.5 py-1 rounded-full bg-pink-100 text-rose-800 font-bold text-xs">
             {stats.active_tests} Active
           </span>
         </div>

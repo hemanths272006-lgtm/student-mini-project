@@ -11,10 +11,10 @@ export default function StatCard({
 }) {
   const colorMap = {
     blue: {
-      bg: 'bg-blue-50',
-      text: 'text-blue-600',
-      border: 'border-blue-100',
-      indicator: 'bg-blue-600'
+      bg: 'bg-pink-50',
+      text: 'text-rose-600',
+      border: 'border-pink-100',
+      indicator: 'bg-gradient-to-r from-pink-500 to-rose-500'
     },
     emerald: {
       bg: 'bg-emerald-50',
@@ -26,13 +26,13 @@ export default function StatCard({
       bg: 'bg-rose-50',
       text: 'text-rose-600',
       border: 'border-rose-100',
-      indicator: 'bg-rose-600'
+      indicator: 'bg-gradient-to-r from-rose-500 to-pink-500'
     },
     indigo: {
-      bg: 'bg-indigo-50',
-      text: 'text-indigo-600',
-      border: 'border-indigo-100',
-      indicator: 'bg-indigo-600'
+      bg: 'bg-pink-50',
+      text: 'text-pink-600',
+      border: 'border-pink-100',
+      indicator: 'bg-gradient-to-r from-pink-500 to-rose-500'
     },
     amber: {
       bg: 'bg-amber-50',
@@ -45,7 +45,7 @@ export default function StatCard({
   const scheme = colorMap[colorScheme] || colorMap.blue;
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden">
+    <div className="bg-white/95 rounded-xl border border-pink-100 p-5 shadow-sm hover:shadow-md hover:border-pink-200 transition-all duration-200 relative overflow-hidden">
       <div className={`absolute top-0 left-0 right-0 h-1 ${scheme.indicator}`} />
       <div className="flex items-start justify-between">
         <div>

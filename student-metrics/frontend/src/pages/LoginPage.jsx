@@ -12,7 +12,6 @@ import {
   BookOpen,
   Sparkles,
   AlertCircle,
-  CheckCircle2,
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
@@ -79,7 +78,6 @@ export const LoginPage = () => {
     setIsLoading(true);
     setError(null);
     try {
-      // Connect to Google OAuth endpoint with demo simulation
       const user = await loginWithGoogle({
         email: email || 'student.google@studentmetrics.edu',
         name: 'Google Student Account',
@@ -95,52 +93,52 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col justify-center items-center px-4 py-8 relative overflow-hidden">
-      {/* Background radial glows */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[650px] h-[350px] bg-gradient-to-b from-blue-600/20 via-indigo-600/10 to-transparent blur-3xl pointer-events-none -z-10" />
-      <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-blue-700/15 rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-cyan-600/15 rounded-full blur-3xl pointer-events-none -z-10" />
+    <div className="min-h-screen bg-gradient-to-br from-white via-pink-50/90 to-rose-100/90 text-slate-900 flex flex-col justify-center items-center px-4 py-8 relative overflow-hidden">
+      {/* Ambient Radial Pink Glows */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[650px] h-[350px] bg-gradient-to-b from-pink-300/30 via-rose-200/20 to-transparent blur-3xl pointer-events-none -z-10" />
+      <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-pink-300/25 rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-rose-300/25 rounded-full blur-3xl pointer-events-none -z-10" />
 
       {/* Main Container */}
       <div className="w-full max-w-md">
-        
+
         {/* Brand Header */}
         <div className="text-center mb-8">
           <Link to="/welcome" className="inline-flex items-center gap-2.5 mb-3 group">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-600/30 border border-blue-400/30 group-hover:scale-105 transition-transform">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 via-rose-500 to-pink-400 flex items-center justify-center shadow-lg shadow-pink-500/25 border border-pink-300/50 group-hover:scale-105 transition-transform">
               <GraduationCap className="w-7 h-7 text-white" />
             </div>
           </Link>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Student Performance Analytics</h1>
-          <p className="text-xs text-slate-400 mt-1">Autonomous College Academic Management</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Student Performance Analytics</h1>
+          <p className="text-xs text-slate-500 mt-1">Autonomous College Academic Management</p>
         </div>
 
-        {/* Glassmorphic Login Card */}
-        <div className="bg-slate-900/80 border border-slate-800/90 backdrop-blur-2xl rounded-3xl p-7 sm:p-9 shadow-2xl shadow-blue-950/40 relative">
-          
+        {/* White & Pink Glassmorphic Login Card */}
+        <div className="bg-white/90 border border-pink-100 backdrop-blur-2xl rounded-3xl p-7 sm:p-9 shadow-2xl shadow-pink-500/15 relative">
+
           <div className="mb-6">
-            <h2 className="text-xl font-bold text-white tracking-tight">Welcome Back</h2>
-            <p className="text-xs text-slate-400 mt-1">Enter your credentials to access your dashboard</p>
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Welcome Back</h2>
+            <p className="text-xs text-slate-500 mt-1">Enter your credentials to access your dashboard</p>
           </div>
 
           {/* Error Banner */}
           {error && (
-            <div className="mb-5 p-3.5 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-start gap-3 text-red-300 text-xs animate-shake">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-700 text-xs animate-shake">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
               <div className="flex-1 font-medium leading-relaxed">{error}</div>
             </div>
           )}
 
           {/* Form */}
           <form onSubmit={handleRealLogin} className="space-y-4">
-            
+
             {/* Email Field */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5 uppercase tracking-wider">
                 Email Address
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-rose-400">
                   <Mail className="w-4 h-4" />
                 </div>
                 <input
@@ -149,7 +147,7 @@ export const LoginPage = () => {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="e.g. aarav.sharma@studentmetrics.edu"
                   required
-                  className="w-full pl-10 pr-4 py-3 bg-slate-950/80 border border-slate-800 text-white placeholder-slate-500 rounded-2xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  className="w-full pl-10 pr-4 py-3 bg-white border border-pink-200 text-slate-900 placeholder-slate-400 rounded-2xl text-sm focus:outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-500/20 transition-all"
                 />
               </div>
             </div>
@@ -157,18 +155,18 @@ export const LoginPage = () => {
             {/* Password Field */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                   Password
                 </label>
                 <Link
                   to="/forgot-password"
-                  className="text-xs text-blue-400 hover:text-blue-300 font-medium transition-colors"
+                  className="text-xs text-rose-600 hover:text-rose-500 font-medium transition-colors"
                 >
                   Forgot Password?
                 </Link>
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-rose-400">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -177,12 +175,12 @@ export const LoginPage = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full pl-10 pr-11 py-3 bg-slate-950/80 border border-slate-800 text-white placeholder-slate-500 rounded-2xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  className="w-full pl-10 pr-11 py-3 bg-white border border-pink-200 text-slate-900 placeholder-slate-400 rounded-2xl text-sm focus:outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-500/20 transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200 focus:outline-none transition-colors"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-rose-600 focus:outline-none transition-colors"
                   aria-label="Toggle password visibility"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -197,9 +195,9 @@ export const LoginPage = () => {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded bg-slate-950 border-slate-700 text-blue-600 focus:ring-blue-500/30 focus:ring-offset-0 cursor-pointer"
+                  className="w-4 h-4 rounded bg-white border-pink-300 text-pink-600 focus:ring-pink-500/30 focus:ring-offset-0 cursor-pointer accent-pink-600"
                 />
-                <span className="text-xs text-slate-400">Remember me for 30 days</span>
+                <span className="text-xs text-slate-600">Remember me for 30 days</span>
               </label>
             </div>
 
@@ -207,7 +205,7 @@ export const LoginPage = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-xl shadow-blue-600/30 hover:shadow-blue-500/40 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed mt-2"
+              className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-pink-600 hover:from-pink-600 hover:to-rose-600 text-white font-semibold text-sm shadow-xl shadow-pink-500/30 hover:shadow-pink-500/45 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed mt-2"
             >
               {isLoading ? (
                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -223,10 +221,10 @@ export const LoginPage = () => {
           {/* Social Divider */}
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-800" />
+              <div className="w-full border-t border-pink-100" />
             </div>
             <div className="relative flex justify-center text-[11px] uppercase">
-              <span className="bg-slate-900 px-3 text-slate-500 font-semibold tracking-wider">
+              <span className="bg-white px-3 text-slate-400 font-semibold tracking-wider">
                 Or Continue With
               </span>
             </div>
@@ -237,7 +235,7 @@ export const LoginPage = () => {
             type="button"
             onClick={handleGoogleLogin}
             disabled={isLoading}
-            className="w-full py-3 px-4 rounded-2xl bg-slate-950/70 hover:bg-slate-800/80 border border-slate-800 hover:border-slate-700 text-slate-200 hover:text-white font-medium text-xs flex items-center justify-center gap-3 transition-all"
+            className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-pink-50/70 border border-pink-200 hover:border-pink-300 text-slate-700 hover:text-rose-700 font-medium text-xs flex items-center justify-center gap-3 transition-all shadow-xs"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -260,15 +258,15 @@ export const LoginPage = () => {
             <span>Continue with Google</span>
           </button>
 
-          {/* 1-Click Fast Role Switcher Drawer (Preserved for Evaluator Access) */}
-          <div className="mt-6 pt-5 border-t border-slate-800/80">
+          {/* 1-Click Fast Role Switcher Drawer */}
+          <div className="mt-6 pt-5 border-t border-pink-100">
             <button
               type="button"
               onClick={() => setShowDemoDrawer(!showDemoDrawer)}
-              className="w-full flex items-center justify-between text-[11px] font-semibold text-slate-400 hover:text-slate-300 transition-colors uppercase tracking-wider"
+              className="w-full flex items-center justify-between text-[11px] font-semibold text-slate-500 hover:text-rose-600 transition-colors uppercase tracking-wider"
             >
               <div className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                <Sparkles className="w-3.5 h-3.5 text-pink-500" />
                 <span>1-Click Evaluator Access</span>
               </div>
               {showDemoDrawer ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -279,30 +277,30 @@ export const LoginPage = () => {
                 <button
                   type="button"
                   onClick={() => handleDemoLogin('admin')}
-                  className="p-2.5 rounded-xl bg-slate-950/90 hover:bg-blue-950/40 border border-slate-800 hover:border-blue-500/50 text-left transition-all"
+                  className="p-2.5 rounded-xl bg-gradient-to-br from-white to-pink-50/70 hover:from-pink-50 hover:to-rose-100/80 border border-pink-100 hover:border-pink-300 text-left transition-all"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-blue-400 mb-1" />
-                  <div className="text-[11px] font-semibold text-slate-200">Admin</div>
+                  <ShieldCheck className="w-3.5 h-3.5 text-rose-500 mb-1" />
+                  <div className="text-[11px] font-semibold text-slate-800">Admin</div>
                   <div className="text-[9px] text-slate-500 truncate">Dr. Sharma</div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleDemoLogin('lecturer')}
-                  className="p-2.5 rounded-xl bg-slate-950/90 hover:bg-emerald-950/40 border border-slate-800 hover:border-emerald-500/50 text-left transition-all"
+                  className="p-2.5 rounded-xl bg-gradient-to-br from-white to-pink-50/70 hover:from-pink-50 hover:to-rose-100/80 border border-pink-100 hover:border-pink-300 text-left transition-all"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-emerald-400 mb-1" />
-                  <div className="text-[11px] font-semibold text-slate-200">Lecturer</div>
+                  <BookOpen className="w-3.5 h-3.5 text-pink-500 mb-1" />
+                  <div className="text-[11px] font-semibold text-slate-800">Lecturer</div>
                   <div className="text-[9px] text-slate-500 truncate">Dr. Hegde</div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleDemoLogin('student')}
-                  className="p-2.5 rounded-xl bg-slate-950/90 hover:bg-purple-950/40 border border-slate-800 hover:border-purple-500/50 text-left transition-all"
+                  className="p-2.5 rounded-xl bg-gradient-to-br from-white to-pink-50/70 hover:from-pink-50 hover:to-rose-100/80 border border-pink-100 hover:border-pink-300 text-left transition-all"
                 >
-                  <GraduationCap className="w-3.5 h-3.5 text-purple-400 mb-1" />
-                  <div className="text-[11px] font-semibold text-slate-200">Student</div>
+                  <GraduationCap className="w-3.5 h-3.5 text-rose-600 mb-1" />
+                  <div className="text-[11px] font-semibold text-slate-800">Student</div>
                   <div className="text-[9px] text-slate-500 truncate">Aarav S.</div>
                 </button>
               </div>
@@ -313,14 +311,14 @@ export const LoginPage = () => {
 
         {/* Bottom Registration & Welcome Links */}
         <div className="text-center mt-6 space-y-2">
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-600">
             Don't have an account?{' '}
-            <Link to="/register" className="font-semibold text-blue-400 hover:text-blue-300 transition-colors">
+            <Link to="/register" className="font-semibold text-rose-600 hover:text-rose-500 transition-colors">
               Create an Account
             </Link>
           </p>
           <p className="text-xs text-slate-500">
-            <Link to="/welcome" className="hover:text-slate-400 transition-colors">
+            <Link to="/welcome" className="hover:text-rose-600 transition-colors">
               ← Return to Welcome Page
             </Link>
           </p>

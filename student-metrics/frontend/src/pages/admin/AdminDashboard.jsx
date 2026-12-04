@@ -49,7 +49,7 @@ export const AdminDashboard = () => {
   if (loading || !data) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -75,43 +75,43 @@ export const AdminDashboard = () => {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-900 rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-pink-600 via-rose-500 to-pink-500 rounded-2xl p-6 text-white shadow-lg shadow-pink-500/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/30">
+          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white/20 text-white border border-white/30">
             Institutional Oversight
           </span>
           <h2 className="text-2xl font-bold mt-2">Executive Academic Dashboard</h2>
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-pink-100">
             Monitoring 180 Students across Sections A, B, and C with full faculty governance.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <div className="text-right">
-            <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Overall Average</p>
-            <p className="text-2xl font-extrabold text-blue-300">{kpis.overall_average}%</p>
+            <p className="text-xs text-pink-100 uppercase tracking-wider font-semibold">Overall Average</p>
+            <p className="text-2xl font-extrabold text-white">{kpis.overall_average}%</p>
           </div>
-          <div className="h-10 w-[1px] bg-slate-700"></div>
+          <div className="h-10 w-[1px] bg-white/30"></div>
           <div className="text-right">
-            <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Attendance Rate</p>
-            <p className="text-2xl font-extrabold text-emerald-400">{kpis.average_attendance}%</p>
+            <p className="text-xs text-pink-100 uppercase tracking-wider font-semibold">Attendance Rate</p>
+            <p className="text-2xl font-extrabold text-white">{kpis.average_attendance}%</p>
           </div>
         </div>
       </div>
 
       {/* KPI Cards Row 1 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:shadow-md hover:border-pink-200 transition-all flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Students</p>
             <h3 className="text-2xl font-bold text-slate-900 mt-1">{kpis.total_students}</h3>
             <p className="text-xs text-slate-500 mt-1">Sections A (60), B (60), C (60)</p>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+          <div className="w-12 h-12 rounded-xl bg-pink-50 text-rose-600 flex items-center justify-center font-bold border border-pink-100">
             <Users className="w-6 h-6" />
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:shadow-md hover:border-pink-200 transition-all flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Fast Learners</p>
             <h3 className="text-2xl font-bold text-emerald-600 mt-1">{kpis.fast_learners}</h3>
@@ -122,7 +122,7 @@ export const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:shadow-md hover:border-pink-200 transition-all flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Average Learners</p>
             <h3 className="text-2xl font-bold text-blue-600 mt-1">{kpis.average_learners}</h3>
@@ -133,7 +133,7 @@ export const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:shadow-md hover:border-pink-200 transition-all flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Slow Learners</p>
             <h3 className="text-2xl font-bold text-red-600 mt-1">{kpis.slow_learners}</h3>
@@ -229,19 +229,19 @@ export const AdminDashboard = () => {
         </div>
 
         {/* Section Performance Bar Chart */}
-        <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="lg:col-span-7 bg-white/95 p-6 rounded-2xl border border-pink-100 shadow-sm">
           <h3 className="text-base font-bold text-slate-800 mb-1">Section A vs B vs C Performance</h3>
           <p className="text-xs text-slate-500 mb-4">Class Average Marks & Attendance Across 60 Students Each</p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={section_averages} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#FCE7F3" />
                 <XAxis dataKey="section" />
                 <YAxis domain={[0, 100]} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="average" name="Average Marks %" fill="#3B82F6" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="attendance" name="Attendance %" fill="#10B981" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="average" name="Average Marks %" fill="#EC4899" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="attendance" name="Attendance %" fill="#FB7185" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -249,19 +249,19 @@ export const AdminDashboard = () => {
       </div>
 
       {/* Recent Activities Log */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="bg-white/95 p-6 rounded-2xl border border-pink-100 shadow-sm">
         <h3 className="text-base font-bold text-slate-800 mb-3">Recent Academic Activities</h3>
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-pink-100/70">
           {recent_activities?.length > 0 ? (
             recent_activities.map((act) => (
               <div key={act.id} className="py-3 flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center shrink-0 mt-0.5">
-                    <CheckCircle className="w-4 h-4 text-blue-600" />
+                  <div className="w-8 h-8 rounded-full bg-pink-50 border border-pink-100 flex items-center justify-center shrink-0 mt-0.5">
+                    <CheckCircle className="w-4 h-4 text-rose-500" />
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-slate-800">
-                      {act.user_name} &bull; <span className="text-blue-600 font-medium">{act.action}</span>
+                      {act.user_name} &bull; <span className="text-rose-600 font-medium">{act.action}</span>
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">{act.details}</p>
                   </div>
