@@ -1,7 +1,23 @@
 import axios from 'axios';
 
-// Connect to FastAPI backend (support environment variable for production deployments)
-const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
+// Connect to FastAPI backend across local dev, Render all-in-one, and Vercel deployments
+const resolveApiBase = () => {
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host.endsWith('onrender.com')) {
+      return '/api';
+    }
+    if (host.endsWith('vercel.app')) {
+      return 'https://student-mini-project-llpm.onrender.com/api';
+    }
+  }
+  return 'http://127.0.0.1:8000/api';
+};
+
+const API_BASE = resolveApiBase();
 
 const api = axios.create({
   baseURL: API_BASE,

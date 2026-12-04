@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import func, text
+from sqlalchemy import func, text, inspect
 
 from database import engine, Base, get_db, SessionLocal
 from cache import cache
@@ -33,24 +33,26 @@ from routers import auth_routes, admin_routes, lecturer_routes, student_routes
 # Helper function to initialize database and seed on first run
 def init_db_and_seed():
     Base.metadata.create_all(bind=engine)
-    if engine.dialect.name == "sqlite":
-        with engine.connect() as conn:
-            try:
-                cols = [row[1] for row in conn.execute(text("PRAGMA table_info(students)")).fetchall()]
-                if cols and "user_id" not in cols:
+    try:
+        inspector = inspect(engine)
+        with engine.begin() as conn:
+            if inspector.has_table("students"):
+                s_cols = {c["name"] for c in inspector.get_columns("students")}
+                if "user_id" not in s_cols:
                     conn.execute(text("ALTER TABLE students ADD COLUMN user_id INTEGER"))
-                    conn.commit()
                     print("Migrated students table: added user_id column.")
-                u_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()]
-                if u_cols:
-                    if "reset_token" not in u_cols:
-                        conn.execute(text("ALTER TABLE users ADD COLUMN reset_token VARCHAR(120)"))
-                    if "reset_token_expiry" not in u_cols:
-                        conn.execute(text("ALTER TABLE users ADD COLUMN reset_token_expiry TIMESTAMP"))
-                    conn.commit()
-                    print("Migrated users table: verified reset_token columns.")
-            except Exception as e:
-                print("Migration warning:", e)
+
+            if inspector.has_table("users"):
+                u_cols = {c["name"] for c in inspector.get_columns("users")}
+                if "reset_token" not in u_cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN reset_token VARCHAR(120)"))
+                    print("Migrated users table: added reset_token column.")
+                if "reset_token_expiry" not in u_cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN reset_token_expiry TIMESTAMP"))
+                    print("Migrated users table: added reset_token_expiry column.")
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_reset_token ON users (reset_token)"))
+    except Exception as e:
+        print("Migration warning:", e)
     db = SessionLocal()
     try:
         # 1. Initialize Subjects if missing
