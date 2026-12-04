@@ -8,16 +8,11 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  ShieldCheck,
-  BookOpen,
-  Sparkles,
-  AlertCircle,
-  ChevronDown,
-  ChevronUp
+  AlertCircle
 } from 'lucide-react';
 
 export const LoginPage = () => {
-  const { login, loginWithDemo, loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -27,7 +22,6 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [showDemoDrawer, setShowDemoDrawer] = useState(true);
 
   const redirectByRole = (role) => {
     const from = location.state?.from?.pathname;
@@ -60,20 +54,6 @@ export const LoginPage = () => {
     }
   };
 
-  const handleDemoLogin = async (role) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const user = await loginWithDemo(role);
-      redirectByRole(user.role);
-    } catch (err) {
-      console.error(err);
-      setError(err.response?.data?.detail || 'Demo login failed.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleGoogleLogin = async () => {
     setIsLoading(true);
     setError(null);
@@ -86,7 +66,7 @@ export const LoginPage = () => {
       });
       redirectByRole(user.role);
     } catch (err) {
-      setError('Google Sign-In is unavailable. Please sign in with email and password or use the 1-Click access below.');
+      setError('Google Sign-In failed. Please sign in with your registered email and password.');
     } finally {
       setIsLoading(false);
     }
@@ -145,7 +125,7 @@ export const LoginPage = () => {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. aarav.sharma@studentmetrics.edu"
+                  placeholder="Enter your email address"
                   required
                   className="w-full pl-10 pr-4 py-3 bg-white border border-pink-200 text-slate-900 placeholder-slate-400 rounded-2xl text-sm focus:outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-500/20 transition-all"
                 />
@@ -257,55 +237,6 @@ export const LoginPage = () => {
             </svg>
             <span>Continue with Google</span>
           </button>
-
-          {/* 1-Click Fast Role Switcher Drawer */}
-          <div className="mt-6 pt-5 border-t border-pink-100">
-            <button
-              type="button"
-              onClick={() => setShowDemoDrawer(!showDemoDrawer)}
-              className="w-full flex items-center justify-between text-[11px] font-semibold text-slate-500 hover:text-rose-600 transition-colors uppercase tracking-wider"
-            >
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-pink-500" />
-                <span>1-Click Evaluator Access</span>
-              </div>
-              {showDemoDrawer ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-
-            {showDemoDrawer && (
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleDemoLogin('admin')}
-                  className="p-2.5 rounded-xl bg-gradient-to-br from-white to-pink-50/70 hover:from-pink-50 hover:to-rose-100/80 border border-pink-100 hover:border-pink-300 text-left transition-all"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-rose-500 mb-1" />
-                  <div className="text-[11px] font-semibold text-slate-800">Admin</div>
-                  <div className="text-[9px] text-slate-500 truncate">Dr. Sharma</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDemoLogin('lecturer')}
-                  className="p-2.5 rounded-xl bg-gradient-to-br from-white to-pink-50/70 hover:from-pink-50 hover:to-rose-100/80 border border-pink-100 hover:border-pink-300 text-left transition-all"
-                >
-                  <BookOpen className="w-3.5 h-3.5 text-pink-500 mb-1" />
-                  <div className="text-[11px] font-semibold text-slate-800">Lecturer</div>
-                  <div className="text-[9px] text-slate-500 truncate">Dr. Hegde</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDemoLogin('student')}
-                  className="p-2.5 rounded-xl bg-gradient-to-br from-white to-pink-50/70 hover:from-pink-50 hover:to-rose-100/80 border border-pink-100 hover:border-pink-300 text-left transition-all"
-                >
-                  <GraduationCap className="w-3.5 h-3.5 text-rose-600 mb-1" />
-                  <div className="text-[11px] font-semibold text-slate-800">Student</div>
-                  <div className="text-[9px] text-slate-500 truncate">Aarav S.</div>
-                </button>
-              </div>
-            )}
-          </div>
 
         </div>
 

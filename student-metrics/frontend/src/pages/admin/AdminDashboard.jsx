@@ -82,7 +82,7 @@ export const AdminDashboard = () => {
           </span>
           <h2 className="text-2xl font-bold mt-2">Executive Academic Dashboard</h2>
           <p className="text-sm text-pink-100">
-            Monitoring 180 Students across Sections A, B, and C with full faculty governance.
+            Monitoring {kpis.total_students} enrolled students across Sections A, B, and C with full faculty governance.
           </p>
         </div>
         <div className="flex items-center gap-4">
