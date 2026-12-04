@@ -92,7 +92,7 @@ export default function Sidebar({ isOpen, onClose }) {
             </span>
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            Batch 2026-27 | Semester 4
+            VTU B.E. CSE | V Semester
           </p>
         </div>
       </aside>

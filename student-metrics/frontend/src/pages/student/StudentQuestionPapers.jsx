@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StudentPortalService } from '../../services/api';
+import { StudentPortalService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import {
   FileArchive,
   Download,
@@ -10,9 +10,18 @@ import {
 
 export const StudentQuestionPapers = () => {
   const [papers, setPapers] = useState([]);
+  const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [loading, setLoading] = useState(true);
   const [subjectId, setSubjectId] = useState('');
   const [academicYear, setAcademicYear] = useState('');
+
+  useEffect(() => {
+    StudentService.getSubjects()
+      .then((res) => {
+        if (Array.isArray(res) && res.length > 0) setSubjects(res);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     loadPapers();
@@ -63,11 +72,11 @@ export const StudentQuestionPapers = () => {
             className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none"
           >
             <option value="">All Subjects</option>
-            <option value="1">Mathematics</option>
-            <option value="2">Science</option>
-            <option value="3">English</option>
-            <option value="4">Computer Science</option>
-            <option value="5">Social Studies</option>
+            {subjects.map((sub) => (
+              <option key={sub.id} value={String(sub.id)}>
+                {sub.code ? `${sub.code} - ${sub.name}` : sub.name}
+              </option>
+            ))}
           </select>
         </div>
       </div>

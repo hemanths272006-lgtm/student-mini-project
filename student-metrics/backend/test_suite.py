@@ -47,14 +47,14 @@ new_stu_data = StudentCreate(
     usn='1MS24CS999',
     name='Test Student Final',
     section='B',
-    semester=4,
+    semester=5,
     attendance=92.5,
     marks=[
-        MarkItem(subject='Mathematics', test='Test 1', score=95.0),
-        MarkItem(subject='Science', test='Test 1', score=90.0),
-        MarkItem(subject='English', test='Test 1', score=88.0),
-        MarkItem(subject='Computer Science', test='Test 1', score=96.0),
-        MarkItem(subject='Social Studies', test='Test 1', score=85.0),
+        MarkItem(subject='Software Engineering & Project Management', test='Test 1', score=95.0),
+        MarkItem(subject='Computer Networks', test='Test 1', score=90.0),
+        MarkItem(subject='Theory of Computation', test='Test 1', score=88.0),
+        MarkItem(subject='Web Technology Lab', test='Test 1', score=96.0),
+        MarkItem(subject='Research Methodology and IPR', test='Test 1', score=85.0),
     ]
 )
 created = create_student(new_stu_data, db)

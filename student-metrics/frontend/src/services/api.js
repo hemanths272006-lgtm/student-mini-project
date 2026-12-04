@@ -326,7 +326,25 @@ export const StudentPortalService = {
 // ====================================================
 // 6. CORE STUDENT MANAGEMENT SERVICE (PRESERVED)
 // ====================================================
+export const DEFAULT_VTU_SUBJECTS = [
+  { id: 4, code: 'BCS501', name: 'Software Engineering & Project Management' },
+  { id: 2, code: 'BCS502', name: 'Computer Networks' },
+  { id: 1, code: 'BCS503', name: 'Theory of Computation' },
+  { id: 6, code: 'BCSL504', name: 'Web Technology Lab' },
+  { id: 7, code: 'BCS515x', name: 'Professional Elective Course' },
+  { id: 8, code: 'BCS586', name: 'Mini Project' },
+  { id: 3, code: 'BRMK557', name: 'Research Methodology and IPR' },
+  { id: 5, code: 'BCS508', name: 'Environmental Studies and E-waste Management' },
+  { id: 9, code: 'BNSK559', name: 'NSS / Physical Education / Yoga' },
+];
+
 export const StudentService = {
+  // Academic subjects
+  getSubjects: async () => {
+    const res = await api.get('/subjects');
+    return res.data;
+  },
+
   // Dashboard
   getDashboard: async () => {
     const res = await api.get('/dashboard');

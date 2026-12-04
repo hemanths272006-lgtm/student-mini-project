@@ -17,7 +17,7 @@ class Student(Base):
     usn = Column(String(20), unique=True, index=True, nullable=False)
     name = Column(String(100), nullable=False)
     section = Column(String(5), nullable=False, index=True)  # "A", "B", "C"
-    semester = Column(Integer, default=4)
+    semester = Column(Integer, default=5)
     attendance = Column(Float, default=85.0)  # percentage (0.0 to 100.0)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, unique=True)
 
@@ -32,8 +32,8 @@ class Subject(Base):
     __tablename__ = "subjects"
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(50), unique=True, nullable=False)
-    code = Column(String(10), unique=True, nullable=False)
+    name = Column(String(120), unique=True, nullable=False)
+    code = Column(String(20), unique=True, nullable=False)
 
     marks = relationship("Mark", back_populates="subject")
     assignments = relationship("SubjectAssignment", back_populates="subject")
@@ -264,7 +264,7 @@ class PreviousYearPaper(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(150), nullable=False)
     subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
-    semester = Column(Integer, default=4)
+    semester = Column(Integer, default=5)
     academic_year = Column(String(20), default="2025")  # "2025", "2024", "2023"
     file_url = Column(String(255), nullable=False)
     uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=True)

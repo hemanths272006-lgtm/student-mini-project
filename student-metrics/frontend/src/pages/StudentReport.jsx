@@ -28,9 +28,8 @@ import {
   Legend
 } from 'recharts';
 import { CategoryBadge, TrendBadge } from '../components/Badge';
-import { StudentService } from '../services/api';
+import { StudentService, DEFAULT_VTU_SUBJECTS } from '../services/api';
 
-const SUBJECT_LIST = ["Mathematics", "Science", "English", "Computer Science", "Social Studies"];
 const TEST_LIST = ["Test 1", "Test 2", "Test 3", "Test 4"];
 
 export default function StudentReport() {
@@ -42,6 +41,7 @@ export default function StudentReport() {
   const [error, setError] = useState('');
   const [allStudents, setAllStudents] = useState([]);
   const [searchJump, setSearchJump] = useState('');
+  const [subjectList, setSubjectList] = useState(DEFAULT_VTU_SUBJECTS.map((s) => s.name));
 
   const fetchReport = async (studentId) => {
     setLoading(true);
@@ -64,6 +64,12 @@ export default function StudentReport() {
     // Fetch student list for quick switcher
     StudentService.getStudents({ limit: 180 }).then((res) => {
       setAllStudents(res.students || []);
+    }).catch(() => {});
+
+    StudentService.getSubjects().then((res) => {
+      if (Array.isArray(res) && res.length > 0) {
+        setSubjectList(res.map((s) => s.name));
+      }
     }).catch(() => {});
   }, [id]);
 
@@ -94,6 +100,10 @@ export default function StudentReport() {
       </div>
     );
   }
+
+  const SUBJECT_LIST = Object.keys(student.subject_averages || {}).length > 0
+    ? Object.keys(student.subject_averages)
+    : subjectList;
 
   // Build matrix for table: subject -> test -> score
   const matrix = {};
@@ -250,7 +260,7 @@ export default function StudentReport() {
           <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/60">
             <span className="text-[10px] uppercase font-bold text-blue-700 tracking-wider">Cumulative Average</span>
             <div className="text-3xl font-extrabold text-blue-950 mt-1">{student.overall_average}%</div>
-            <p className="text-[11px] text-blue-700 mt-1">Calculated over 4 Tests & 5 Subjects</p>
+            <p className="text-[11px] text-blue-700 mt-1">Calculated over {TEST_LIST.length} Tests & {SUBJECT_LIST.length} Subjects</p>
           </div>
 
           <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60">

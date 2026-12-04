@@ -171,7 +171,7 @@ def register_user(
                     usn=clean_usn,
                     name=new_user.name,
                     section=clean_sec,
-                    semester=4,
+                    semester=5,
                     attendance=85.0,
                     user_id=new_user.id
                 )
@@ -188,7 +188,7 @@ def register_user(
                     usn=gen_usn,
                     name=new_user.name,
                     section=req.section or "A",
-                    semester=4,
+                    semester=5,
                     attendance=85.0,
                     user_id=new_user.id
                 )

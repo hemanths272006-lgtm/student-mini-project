@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LecturerService } from '../../services/api';
+import { LecturerService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import {
   ClipboardCheck,
   Plus,
@@ -11,6 +11,7 @@ import {
 
 export const LecturerTests = () => {
   const [tests, setTests] = useState([]);
+  const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [testForm, setTestForm] = useState({
@@ -37,6 +38,11 @@ export const LecturerTests = () => {
 
   useEffect(() => {
     loadTests();
+    StudentService.getSubjects()
+      .then((res) => {
+        if (Array.isArray(res) && res.length > 0) setSubjects(res);
+      })
+      .catch(() => {});
   }, []);
 
   const loadTests = async () => {
@@ -91,7 +97,7 @@ export const LecturerTests = () => {
       loadTests();
       setTestForm({
         title: '',
-        subject_id: 4,
+        subject_id: subjects[0]?.id || 4,
         section: 'All',
         duration_minutes: 20,
         total_marks: 20,
@@ -233,11 +239,11 @@ export const LecturerTests = () => {
                     onChange={(e) => setTestForm({ ...testForm, subject_id: parseInt(e.target.value) })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
-                    <option value={1}>Mathematics</option>
-                    <option value={2}>Science</option>
-                    <option value={3}>English</option>
-                    <option value={4}>Computer Science</option>
-                    <option value={5}>Social Studies</option>
+                    {subjects.map((sub) => (
+                      <option key={sub.id} value={sub.id}>
+                        {sub.code ? `${sub.code} - ${sub.name}` : sub.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

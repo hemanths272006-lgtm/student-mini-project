@@ -1,26 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, AlertCircle, Sparkles } from 'lucide-react';
 import { CategoryBadge } from './Badge';
+import { StudentService, DEFAULT_VTU_SUBJECTS } from '../services/api';
 
-const SUBJECTS = ["Mathematics", "Science", "English", "Computer Science", "Social Studies"];
 const TESTS = ["Test 1", "Test 2", "Test 3", "Test 4"];
 
 export default function StudentModal({ isOpen, onClose, onSave, student = null }) {
   const isEdit = !!student;
+  const [SUBJECTS, setSUBJECTS] = useState(DEFAULT_VTU_SUBJECTS.map((s) => s.name));
 
   const [formData, setFormData] = useState({
     usn: '',
     name: '',
     section: 'A',
-    semester: 4,
+    semester: 5,
     attendance: 85.0,
   });
 
-  // Marks matrix: { "Mathematics": { "Test 1": 75, ... }, ... }
+  // Marks matrix: { [subjectName]: { "Test 1": 75, ... }, ... }
   const [marksMatrix, setMarksMatrix] = useState({});
   const [activeTestTab, setActiveTestTab] = useState('Test 1');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    StudentService.getSubjects()
+      .then((res) => {
+        if (Array.isArray(res) && res.length > 0) {
+          setSUBJECTS(res.map((s) => s.name));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (student) {
@@ -28,7 +39,7 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
         usn: student.usn || '',
         name: student.name || '',
         section: student.section || 'A',
-        semester: student.semester || 4,
+        semester: student.semester || 5,
         attendance: student.attendance !== undefined ? student.attendance : 85.0,
       });
 
@@ -57,7 +68,7 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
         usn: '',
         name: '',
         section: 'A',
-        semester: 4,
+        semester: 5,
         attendance: 85.0,
       });
       const matrix = {};
@@ -70,7 +81,7 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
       setMarksMatrix(matrix);
     }
     setError('');
-  }, [student, isOpen]);
+  }, [student, isOpen, SUBJECTS]);
 
   if (!isOpen) return null;
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StudentPortalService, UploadService } from '../../services/api';
+import { StudentPortalService, UploadService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import {
   UploadCloud,
   FileCheck2,
@@ -14,12 +14,13 @@ import {
 
 export const StudentStudyProofs = () => {
   const [proofs, setProofs] = useState([]);
+  const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
-    subject_id: 1,
+    subject_id: 4,
     description: '',
     file_url: '',
     study_duration_minutes: 60
@@ -28,6 +29,11 @@ export const StudentStudyProofs = () => {
 
   useEffect(() => {
     loadProofs();
+    StudentService.getSubjects()
+      .then((res) => {
+        if (Array.isArray(res) && res.length > 0) setSubjects(res);
+      })
+      .catch(() => {});
   }, []);
 
   const loadProofs = async () => {
@@ -70,7 +76,7 @@ export const StudentStudyProofs = () => {
       loadProofs();
       setFormData({
         title: '',
-        subject_id: 1,
+        subject_id: subjects[0]?.id || 4,
         description: '',
         file_url: '',
         study_duration_minutes: 60
@@ -221,11 +227,11 @@ export const StudentStudyProofs = () => {
                     onChange={(e) => setFormData({ ...formData, subject_id: parseInt(e.target.value) })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
-                    <option value={1}>Mathematics</option>
-                    <option value={2}>Science</option>
-                    <option value={3}>English</option>
-                    <option value={4}>Computer Science</option>
-                    <option value={5}>Social Studies</option>
+                    {subjects.map((sub) => (
+                      <option key={sub.id} value={sub.id}>
+                        {sub.code ? `${sub.code} - ${sub.name}` : sub.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

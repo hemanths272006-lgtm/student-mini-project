@@ -3,11 +3,15 @@ import pandas as pd
 from typing import Dict, List, Any, Optional
 
 SUBJECT_DEFAULTS = [
-    {"name": "Mathematics", "code": "MATH"},
-    {"name": "Science", "code": "SCI"},
-    {"name": "English", "code": "ENG"},
-    {"name": "Computer Science", "code": "CS"},
-    {"name": "Social Studies", "code": "SOC"},
+    {"name": "Software Engineering & Project Management", "code": "BCS501"},
+    {"name": "Computer Networks", "code": "BCS502"},
+    {"name": "Theory of Computation", "code": "BCS503"},
+    {"name": "Web Technology Lab", "code": "BCSL504"},
+    {"name": "Professional Elective Course", "code": "BCS515x"},
+    {"name": "Mini Project", "code": "BCS586"},
+    {"name": "Research Methodology and IPR", "code": "BRMK557"},
+    {"name": "Environmental Studies and E-waste Management", "code": "BCS508"},
+    {"name": "NSS / Physical Education / Yoga", "code": "BNSK559"},
 ]
 
 ASSESSMENT_DEFAULTS = [
@@ -218,7 +222,7 @@ def generate_seed_students_data():
     Ensures realistic, varied names and non-identical marks.
     Distribution: ~30% Fast Learners, ~50% Average Learners, ~20% Slow Learners.
     Assessments: Test 1, Test 2, Test 3, Test 4.
-    Subjects: Mathematics, Science, English, Computer Science, Social Studies.
+    Subjects: VTU V Semester B.E. CSE 2022 Scheme (BCS501 - BNSK559).
     """
     students_data = []
     student_id_counter = 1
@@ -273,18 +277,16 @@ def generate_seed_students_data():
                 "usn": usn,
                 "name": full_name,
                 "section": sec_name,
-                "semester": 4,
+                "semester": 5,
                 "attendance": attendance,
                 "marks": []
             }
 
             # Subject offsets (each student has natural strengths/weaknesses)
+            subject_names = [s["name"] for s in SUBJECT_DEFAULTS]
             subject_offsets = {
-                "Mathematics": np.random.uniform(-7.0, 8.0),
-                "Science": np.random.uniform(-6.0, 7.0),
-                "English": np.random.uniform(-4.0, 9.0),
-                "Computer Science": np.random.uniform(-5.0, 10.0),
-                "Social Studies": np.random.uniform(-7.0, 6.0),
+                subj_name: np.random.uniform(-6.0, 9.0)
+                for subj_name in subject_names
             }
 
             for t_idx, test_name in enumerate(["Test 1", "Test 2", "Test 3", "Test 4"]):
@@ -296,7 +298,7 @@ def generate_seed_students_data():
                 else:
                     test_delta = np.random.uniform(-1.5, 1.5)
 
-                for subj in ["Mathematics", "Science", "English", "Computer Science", "Social Studies"]:
+                for subj in subject_names:
                     noise = np.random.normal(0, 3.2)
                     mark = base_score + subject_offsets[subj] + test_delta + noise
                     # Clamp marks between 15 and 99

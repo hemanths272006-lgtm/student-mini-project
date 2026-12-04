@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LecturerService, UploadService } from '../../services/api';
+import { LecturerService, UploadService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import {
   BookOpen,
   Plus,
@@ -10,12 +10,13 @@ import {
 
 export const LecturerMaterials = () => {
   const [materials, setMaterials] = useState([]);
+  const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
-    subject_id: 4,
+    subject_id: DEFAULT_VTU_SUBJECTS[0].id,
     section: 'All',
     learner_category: 'Slow Learner',
     material_type: 'Notes',
@@ -26,6 +27,14 @@ export const LecturerMaterials = () => {
 
   useEffect(() => {
     loadMaterials();
+    StudentService.getSubjects()
+      .then((res) => {
+        if (Array.isArray(res) && res.length > 0) {
+          setSubjects(res);
+          setFormData((prev) => ({ ...prev, subject_id: res[0].id }));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const loadMaterials = async () => {
@@ -202,11 +211,11 @@ export const LecturerMaterials = () => {
                     onChange={(e) => setFormData({ ...formData, subject_id: parseInt(e.target.value) })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
-                    <option value={1}>Mathematics</option>
-                    <option value={2}>Science</option>
-                    <option value={3}>English</option>
-                    <option value={4}>Computer Science</option>
-                    <option value={5}>Social Studies</option>
+                    {subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.code} - {s.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

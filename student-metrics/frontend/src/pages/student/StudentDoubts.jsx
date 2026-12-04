@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StudentPortalService } from '../../services/api';
+import { StudentPortalService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import {
   HelpCircle,
   MessageSquare,
@@ -13,12 +13,13 @@ import {
 
 export const StudentDoubts = () => {
   const [doubts, setDoubts] = useState([]);
+  const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [selectedDoubt, setSelectedDoubt] = useState(null);
   const [newDoubt, setNewDoubt] = useState({
     title: '',
-    subject_id: 1,
+    subject_id: 4,
     description: '',
     file_url: ''
   });
@@ -28,6 +29,11 @@ export const StudentDoubts = () => {
 
   useEffect(() => {
     loadDoubts();
+    StudentService.getSubjects()
+      .then((res) => {
+        if (Array.isArray(res) && res.length > 0) setSubjects(res);
+      })
+      .catch(() => {});
   }, []);
 
   const loadDoubts = async () => {
@@ -51,7 +57,7 @@ export const StudentDoubts = () => {
       await StudentPortalService.createDoubt(newDoubt);
       setShowModal(false);
       setMessage({ type: 'success', text: 'Question submitted to faculty successfully!' });
-      setNewDoubt({ title: '', subject_id: 1, description: '', file_url: '' });
+      setNewDoubt({ title: '', subject_id: subjects[0]?.id || 4, description: '', file_url: '' });
       loadDoubts();
     } catch (err) {
       setMessage({ type: 'error', text: 'Failed to post doubt.' });
@@ -249,11 +255,11 @@ export const StudentDoubts = () => {
                   onChange={(e) => setNewDoubt({ ...newDoubt, subject_id: parseInt(e.target.value) })}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
-                  <option value={1}>Mathematics</option>
-                  <option value={2}>Science</option>
-                  <option value={3}>English</option>
-                  <option value={4}>Computer Science</option>
-                  <option value={5}>Social Studies</option>
+                  {subjects.map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      {sub.code ? `${sub.code} - ${sub.name}` : sub.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 

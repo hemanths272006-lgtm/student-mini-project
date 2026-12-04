@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AdminService } from '../../services/api';
+import { AdminService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import {
   GraduationCap,
   CheckCircle2,
@@ -15,6 +15,7 @@ import {
 
 export const AdminLecturers = () => {
   const [lecturers, setLecturers] = useState([]);
+  const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -25,13 +26,16 @@ export const AdminLecturers = () => {
     department: 'Computer Science & Engineering',
     qualification: 'M.Tech, Ph.D',
     phone: '',
-    subject_name: 'Computer Science',
+    subject_name: 'Software Engineering & Project Management',
     section: 'A'
   });
   const [message, setMessage] = useState(null);
 
   useEffect(() => {
     loadLecturers();
+    StudentService.getSubjects()
+      .then((res) => { if (Array.isArray(res) && res.length > 0) setSubjects(res); })
+      .catch(() => {});
   }, []);
 
   const loadLecturers = async () => {
@@ -81,7 +85,7 @@ export const AdminLecturers = () => {
         department: 'Computer Science & Engineering',
         qualification: 'M.Tech, Ph.D',
         phone: '',
-        subject_name: 'Computer Science',
+        subject_name: subjects[0]?.name || 'Software Engineering & Project Management',
         section: 'A'
       });
     } catch (err) {
@@ -325,11 +329,11 @@ export const AdminLecturers = () => {
                     onChange={(e) => setFormData({ ...formData, subject_name: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="Computer Science">Computer Science</option>
-                    <option value="Mathematics">Mathematics</option>
-                    <option value="Science">Science</option>
-                    <option value="English">English</option>
-                    <option value="Social Studies">Social Studies</option>
+                    {subjects.map((s) => (
+                      <option key={s.id || s.name} value={s.name}>
+                        {s.code} - {s.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

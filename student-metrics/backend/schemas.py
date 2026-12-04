@@ -22,7 +22,7 @@ class StudentBase(BaseModel):
     usn: str = Field(..., min_length=3, max_length=20)
     name: str = Field(..., min_length=2, max_length=100)
     section: str = Field(..., min_length=1, max_length=5)
-    semester: int = Field(default=4, ge=1, le=8)
+    semester: int = Field(default=5, ge=1, le=8)
     attendance: float = Field(default=85.0, ge=0.0, le=100.0)
 
 class StudentCreate(StudentBase):
@@ -329,6 +329,6 @@ class StudyMaterialCreateRequest(BaseModel):
 class PreviousYearPaperCreate(BaseModel):
     title: str
     subject_id: int
-    semester: int = 4
+    semester: int = 5
     academic_year: str = "2025"
     file_url: str

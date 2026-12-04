@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StudentPortalService } from '../../services/api';
+import { StudentPortalService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import {
   BookOpenCheck,
   ExternalLink,
@@ -10,10 +10,19 @@ import {
 
 export const StudentMaterials = () => {
   const [materials, setMaterials] = useState([]);
+  const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [studentCategory, setStudentCategory] = useState('');
   const [loading, setLoading] = useState(true);
   const [selectedSubject, setSelectedSubject] = useState('');
   const [showAllLevels, setShowAllLevels] = useState(false);
+
+  useEffect(() => {
+    StudentService.getSubjects()
+      .then((res) => {
+        if (Array.isArray(res) && res.length > 0) setSubjects(res);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     loadMaterials();
@@ -55,11 +64,11 @@ export const StudentMaterials = () => {
             className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none"
           >
             <option value="">All Subjects</option>
-            <option value="1">Mathematics</option>
-            <option value="2">Science</option>
-            <option value="3">English</option>
-            <option value="4">Computer Science</option>
-            <option value="5">Social Studies</option>
+            {subjects.map((sub) => (
+              <option key={sub.id} value={String(sub.id)}>
+                {sub.code ? `${sub.code} - ${sub.name}` : sub.name}
+              </option>
+            ))}
           </select>
 
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 bg-white px-3 py-2 border border-slate-200 rounded-xl cursor-pointer">

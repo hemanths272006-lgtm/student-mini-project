@@ -286,7 +286,7 @@ export default function Dashboard() {
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Highest avg subject: <strong>Computer Science</strong></span>
+            <span>Highest avg subject: <strong>{[...(subject_performance || [])].sort((a, b) => b.average - a.average)[0]?.subject || 'N/A'}</strong></span>
             <span>Scale: 0 to 100 Marks</span>
           </div>
         </div>

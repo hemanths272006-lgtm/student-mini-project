@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LecturerService } from '../../services/api';
+import { LecturerService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import {
   FileSpreadsheet,
   Save,
@@ -17,9 +17,14 @@ export const LecturerMarks = () => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [marksGrid, setMarksGrid] = useState({});
   const [message, setMessage] = useState(null);
-
-  const subjects = ['Mathematics', 'Science', 'English', 'Computer Science', 'Social Studies'];
+  const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS.map((s) => s.name));
   const assessments = ['Test 1', 'Test 2', 'Test 3', 'Test 4'];
+
+  useEffect(() => {
+    StudentService.getSubjects()
+      .then((res) => { if (Array.isArray(res) && res.length > 0) setSubjects(res.map((s) => s.name)); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     loadStudents();

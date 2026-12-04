@@ -14,7 +14,10 @@ from sqlalchemy import func, text, inspect
 
 from database import engine, Base, get_db, SessionLocal
 from cache import cache
-from models import Student, Subject, Assessment, Mark
+from models import (
+    Student, Subject, Assessment, Mark,
+    OnlineTest, StudyMaterial, PreviousYearPaper, Timetable
+)
 from schemas import (
     StudentCreate, StudentUpdate, StudentListResponse, StudentListItem,
     StudentDetailResponse, DashboardResponse, KPIStats, LearnerDistItem,
@@ -51,11 +54,35 @@ def init_db_and_seed():
                     conn.execute(text("ALTER TABLE users ADD COLUMN reset_token_expiry TIMESTAMP"))
                     print("Migrated users table: added reset_token_expiry column.")
                 conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_reset_token ON users (reset_token)"))
+
+            if inspector.has_table("subjects") and engine.dialect.name == "postgresql":
+                conn.execute(text("ALTER TABLE subjects ALTER COLUMN name TYPE VARCHAR(120)"))
+                conn.execute(text("ALTER TABLE subjects ALTER COLUMN code TYPE VARCHAR(20)"))
     except Exception as e:
         print("Migration warning:", e)
     db = SessionLocal()
     try:
-        # 1. Initialize Subjects if missing
+        # 1. Migrate legacy school subjects to VTU V-Sem CSE (2022 Scheme) if present
+        legacy_map = {
+            "Computer Science": ("Software Engineering & Project Management", "BCS501"),
+            "Science": ("Computer Networks", "BCS502"),
+            "Mathematics": ("Theory of Computation", "BCS503"),
+            "English": ("Research Methodology and IPR", "BRMK557"),
+            "Social Studies": ("Environmental Studies and E-waste Management", "BCS508"),
+        }
+        migrated_legacy = False
+        existing_subjs = {s.name: s for s in db.query(Subject).all()}
+        for old_name, (new_name, new_code) in legacy_map.items():
+            if old_name in existing_subjs and new_name not in existing_subjs:
+                sub_obj = existing_subjs[old_name]
+                sub_obj.name = new_name
+                sub_obj.code = new_code
+                migrated_legacy = True
+        if migrated_legacy:
+            db.commit()
+            print("Migrated legacy subjects to VTU V Semester CSE scheme.")
+
+        # Ensure all VTU V-Sem CSE subjects exist
         existing_subjs = {s.name: s for s in db.query(Subject).all()}
         for s_def in SUBJECT_DEFAULTS:
             if s_def["name"] not in existing_subjs:
@@ -75,7 +102,7 @@ def init_db_and_seed():
                 db.add(new_ass)
         db.commit()
 
-        # 3. Check if students exist; if < 180, seed 180 students in fast batches
+        # 3. Check if students exist; if < 180, seed 180 realistic students
         student_count = db.query(Student).count()
         if student_count < 180:
             print(f"Database currently has {student_count} students. Seeding 180 realistic students across Sections A, B, and C...")
@@ -103,11 +130,9 @@ def init_db_and_seed():
                     seed_items_to_add.append(item)
 
             if students_to_add:
-                # Add all students and flush once to retrieve IDs
                 db.add_all(students_to_add)
                 db.flush()
 
-                # Build all marks
                 all_marks = []
                 for student, item in zip(students_to_add, seed_items_to_add):
                     for m in item["marks"]:
@@ -118,7 +143,6 @@ def init_db_and_seed():
                             score=m["score"]
                         ))
 
-                # Batch insert marks in chunks of 500
                 chunk_size = 500
                 for i in range(0, len(all_marks), chunk_size):
                     db.add_all(all_marks[i:i + chunk_size])
@@ -128,9 +152,68 @@ def init_db_and_seed():
                 print(f"Successfully seeded {len(students_to_add)} students and {len(all_marks)} marks.")
         else:
             print(f"Database already contains {student_count} students. Skipping seeding.")
-        
+
+        # 3b. If VTU subjects were just added to an existing DB, backfill missing marks & upgrade Sem 4 -> Sem 5
+        all_subjects = db.query(Subject).all()
+        all_assessments = db.query(Assessment).all()
+        all_students = db.query(Student).all()
+        if all_students and all_subjects and all_assessments:
+            # Update legacy semester 4 students/papers to semester 5
+            sem4_updated = db.query(Student).filter(Student.semester == 4).update({"semester": 5})
+            db.query(PreviousYearPaper).filter(PreviousYearPaper.semester == 4).update({"semester": 5})
+            if sem4_updated:
+                db.commit()
+
+            # Check if any student lacks marks for newly added VTU subjects
+            existing_pairs = set(
+                db.query(Mark.student_id, Mark.subject_id, Mark.assessment_id).all()
+            )
+            # Compute student base score from existing marks
+            from collections import defaultdict
+            import random
+            stu_scores = defaultdict(list)
+            for st_id, sc in db.query(Mark.student_id, Mark.score).all():
+                stu_scores[st_id].append(sc)
+
+            missing_marks = []
+            rng = random.Random(2026)
+            for stu in all_students:
+                base = (sum(stu_scores[stu.id]) / len(stu_scores[stu.id])) if stu_scores[stu.id] else 68.0
+                for sub in all_subjects:
+                    sub_bias = rng.uniform(-5.0, 6.0)
+                    for ass in all_assessments:
+                        if (stu.id, sub.id, ass.id) not in existing_pairs:
+                            val = round(max(20.0, min(98.0, base + sub_bias + rng.uniform(-4.0, 4.0))), 1)
+                            missing_marks.append(Mark(
+                                student_id=stu.id,
+                                subject_id=sub.id,
+                                assessment_id=ass.id,
+                                score=val
+                            ))
+
+            if missing_marks:
+                chunk_size = 500
+                for i in range(0, len(missing_marks), chunk_size):
+                    db.add_all(missing_marks[i:i + chunk_size])
+                    db.flush()
+                db.commit()
+                print(f"Backfilled {len(missing_marks)} marks for newly added VTU V-Semester subjects.")
+
+            # Refresh legacy seeded titles if present
+            if migrated_legacy:
+                for t in db.query(OnlineTest).all():
+                    if "Data Structures" in t.title:
+                        t.title = "BCS501: Software Engineering & Project Management Quiz 1"
+                    elif "Differential Equations" in t.title:
+                        t.title = "BCS503: Theory of Computation - Automata & Languages"
+                for p in db.query(PreviousYearPaper).all():
+                    p.semester = 5
+                    p.title = p.title.replace("Semester 4", "Semester 5").replace("Applied Mathematics", "Theory of Computation").replace("Computer Science & Engineering", "Software Engineering & Project Management").replace("Engineering Physics & Science", "Computer Networks").replace("Professional Communication in English", "Research Methodology and IPR")
+                db.commit()
+
         # 4. Initialize portal tables and seed users/lecturers/tests/proofs/doubts
         seed_portals_data(db)
+        cache.clear()
     finally:
         db.close()
 
@@ -178,6 +261,12 @@ app.include_router(auth_routes.router)
 app.include_router(admin_routes.router)
 app.include_router(lecturer_routes.router)
 app.include_router(student_routes.router)
+
+@app.get("/api/subjects")
+def list_subjects(db: Session = Depends(get_db)):
+    """Returns all configured academic subjects ordered by ID."""
+    subjects = db.query(Subject).order_by(Subject.id).all()
+    return [{"id": s.id, "name": s.name, "code": s.code} for s in subjects]
 
 # ----------------------------------------------------
 # Helper to build student details with calculated metrics
@@ -799,14 +888,14 @@ def download_sample_csv():
     writer = csv.writer(output)
     writer.writerow(["usn", "name", "section", "semester", "attendance", "subject", "test", "score"])
     sample_rows = [
-        ["1MS24CS201", "Aarav Sharma", "A", "4", "88.5", "Mathematics", "Test 1", "82.0"],
-        ["1MS24CS201", "Aarav Sharma", "A", "4", "88.5", "Science", "Test 1", "78.5"],
-        ["1MS24CS201", "Aarav Sharma", "A", "4", "88.5", "English", "Test 1", "85.0"],
-        ["1MS24CS201", "Aarav Sharma", "A", "4", "88.5", "Computer Science", "Test 1", "90.0"],
-        ["1MS24CS201", "Aarav Sharma", "A", "4", "88.5", "Social Studies", "Test 1", "76.0"],
-        ["1MS24CS201", "Aarav Sharma", "A", "4", "88.5", "Mathematics", "Test 2", "85.0"],
-        ["1MS24CS202", "Priya Verma", "B", "4", "72.0", "Mathematics", "Test 1", "45.0"],
-        ["1MS24CS202", "Priya Verma", "B", "4", "72.0", "Computer Science", "Test 1", "52.0"],
+        ["1MS24CS201", "Aarav Sharma", "A", "5", "88.5", "Software Engineering & Project Management", "Test 1", "82.0"],
+        ["1MS24CS201", "Aarav Sharma", "A", "5", "88.5", "Computer Networks", "Test 1", "78.5"],
+        ["1MS24CS201", "Aarav Sharma", "A", "5", "88.5", "Theory of Computation", "Test 1", "85.0"],
+        ["1MS24CS201", "Aarav Sharma", "A", "5", "88.5", "Web Technology Lab", "Test 1", "90.0"],
+        ["1MS24CS201", "Aarav Sharma", "A", "5", "88.5", "Research Methodology and IPR", "Test 1", "76.0"],
+        ["1MS24CS201", "Aarav Sharma", "A", "5", "88.5", "Software Engineering & Project Management", "Test 2", "85.0"],
+        ["1MS24CS202", "Priya Verma", "B", "5", "72.0", "Computer Networks", "Test 1", "45.0"],
+        ["1MS24CS202", "Priya Verma", "B", "5", "72.0", "Theory of Computation", "Test 1", "52.0"],
     ]
     writer.writerows(sample_rows)
     output.seek(0)
@@ -953,6 +1042,7 @@ async def import_csv(file: UploadFile = File(...), db: Session = Depends(get_db)
 @app.get("/api/export-csv")
 def export_csv(db: Session = Depends(get_db)):
     students = db.query(Student).order_by(Student.section, Student.usn).all()
+    subjects = [s.name for s in db.query(Subject).order_by(Subject.id).all()]
     metrics_map = batch_compute_students_metrics(students, db)
     all_data = [metrics_map[s.id] for s in students if s.id in metrics_map]
 
@@ -964,7 +1054,7 @@ def export_csv(db: Session = Depends(get_db)):
         "Student ID", "USN", "Name", "Section", "Semester", "Attendance (%)",
         "Overall Average (%)", "Learner Category", "Learning Trend",
         "Highest Subject", "Lowest Subject",
-        "Mathematics Avg", "Science Avg", "English Avg", "Computer Science Avg", "Social Studies Avg",
+        *[f"{sub} Avg" for sub in subjects],
         "Test 1 Avg", "Test 2 Avg", "Test 3 Avg", "Test 4 Avg"
     ]
     writer.writerow(headers)
@@ -984,11 +1074,7 @@ def export_csv(db: Session = Depends(get_db)):
             d["trend"],
             d["highest_subject"],
             d["lowest_subject"],
-            sub_avgs.get("Mathematics", 0.0),
-            sub_avgs.get("Science", 0.0),
-            sub_avgs.get("English", 0.0),
-            sub_avgs.get("Computer Science", 0.0),
-            sub_avgs.get("Social Studies", 0.0),
+            *[sub_avgs.get(sub, 0.0) for sub in subjects],
             test_avgs.get("Test 1", 0.0),
             test_avgs.get("Test 2", 0.0),
             test_avgs.get("Test 3", 0.0),
