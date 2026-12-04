@@ -36,7 +36,7 @@ export const StudentLayout = () => {
   ];
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
+    <div className="flex h-screen bg-gradient-to-br from-white via-pink-50 to-pink-100 overflow-hidden font-sans">
       {/* Navy Sidebar with Indigo accents */}
       <aside className="w-64 bg-slate-900 text-white flex flex-col justify-between shrink-0 shadow-xl z-20">
         <div>
@@ -107,7 +107,7 @@ export const StudentLayout = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Navbar */}
-        <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 shadow-sm shrink-0">
+        <header className="h-16 bg-white/80 backdrop-blur-md border-b border-pink-100 flex items-center justify-between px-8 shadow-sm shrink-0">
           <div>
             <h1 className="text-base font-semibold text-slate-800">Student Learning & Assessment Portal</h1>
             <p className="text-xs text-slate-500">Autonomous Institute of Engineering & Technology</p>
@@ -121,7 +121,7 @@ export const StudentLayout = () => {
         </header>
 
         {/* Scrollable Page Body */}
-        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-slate-50">
+        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-gradient-to-br from-white via-pink-50/85 to-rose-100/90">
           <Outlet />
         </main>
       </div>

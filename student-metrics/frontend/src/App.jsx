@@ -90,7 +90,7 @@ export default function App() {
             path="/report/:id"
             element={
               <ProtectedRoute allowedRoles={['admin', 'lecturer']}>
-                <div className="min-h-screen bg-slate-50 p-6 md:p-8">
+                <div className="min-h-screen bg-gradient-to-br from-white via-pink-50/85 to-rose-100/90 p-6 md:p-8">
                   <StudentReport />
                 </div>
               </ProtectedRoute>
@@ -100,7 +100,7 @@ export default function App() {
             path="/reports/:id"
             element={
               <ProtectedRoute allowedRoles={['admin', 'lecturer']}>
-                <div className="min-h-screen bg-slate-50 p-6 md:p-8">
+                <div className="min-h-screen bg-gradient-to-br from-white via-pink-50/85 to-rose-100/90 p-6 md:p-8">
                   <StudentReport />
                 </div>
               </ProtectedRoute>
