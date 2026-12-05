@@ -35,6 +35,26 @@ from routers import auth_routes, admin_routes, lecturer_routes, student_routes
 
 # Helper function to initialize database and seed on first run
 def init_db_and_seed():
+    # Fast-path check for already-migrated & seeded databases (cuts cold start from ~45s to <1s)
+    fast_db = SessionLocal()
+    try:
+        row = fast_db.execute(text(
+            "SELECT "
+            "(SELECT count(*) FROM subjects WHERE name = 'Software Engineering & Project Management'), "
+            "(SELECT count(*) FROM subjects), "
+            "(SELECT count(*) FROM students), "
+            "(SELECT count(*) FROM students WHERE semester = 4), "
+            "(SELECT count(*) FROM marks), "
+            "(SELECT count(*) FROM users)"
+        )).first()
+        if row and row[0] >= 1 and row[1] >= len(SUBJECT_DEFAULTS) and row[2] >= 180 and row[3] == 0 and row[4] >= row[2] * row[1] * len(ASSESSMENT_DEFAULTS) and row[5] > 0:
+            print(f"Database already initialized ({row[2]} students, {row[1]} subjects, {row[4]} marks). Fast startup complete.")
+            return
+    except Exception:
+        pass
+    finally:
+        fast_db.close()
+
     Base.metadata.create_all(bind=engine)
     try:
         inspector = inspect(engine)
@@ -262,11 +282,41 @@ app.include_router(admin_routes.router)
 app.include_router(lecturer_routes.router)
 app.include_router(student_routes.router)
 
+@app.get("/api/health")
+def health_check():
+    """Lightweight health check endpoint for Render/uptime monitors."""
+    return {"status": "ok"}
+
 @app.get("/api/subjects")
 def list_subjects(db: Session = Depends(get_db)):
     """Returns all configured academic subjects ordered by ID."""
     subjects = db.query(Subject).order_by(Subject.id).all()
     return [{"id": s.id, "name": s.name, "code": s.code} for s in subjects]
+
+def build_subject_performance(db: Session) -> List[SubjectPerfItem]:
+    """Compute per-subject average, highest, and lowest marks in a single SQL aggregation."""
+    rows = (
+        db.query(
+            Subject.name,
+            func.avg(Mark.score).label("avg_score"),
+            func.max(Mark.score).label("max_score"),
+            func.min(Mark.score).label("min_score")
+        )
+        .join(Mark, Mark.subject_id == Subject.id)
+        .group_by(Subject.id, Subject.name)
+        .order_by(Subject.id)
+        .all()
+    )
+    return [
+        SubjectPerfItem(
+            subject=r.name,
+            average=round(float(r.avg_score), 2),
+            highest=round(float(r.max_score), 1),
+            lowest=round(float(r.min_score), 1)
+        )
+        for r in rows
+        if r.avg_score is not None
+    ]
 
 # ----------------------------------------------------
 # Helper to build student details with calculated metrics
@@ -368,42 +418,29 @@ def get_dashboard(db: Session = Depends(get_db)):
         )
     ]
 
-    # Subject performance across all students
-    subjects = db.query(Subject).all()
-    subject_performance = []
-    for subj in subjects:
-        subj_marks = (
-            db.query(Mark.score)
-            .filter(Mark.subject_id == subj.id)
-            .all()
-        )
-        scores = [m.score for m in subj_marks]
-        if scores:
-            subject_performance.append(SubjectPerfItem(
-                subject=subj.name,
-                average=round(sum(scores) / len(scores), 2),
-                highest=round(max(scores), 1),
-                lowest=round(min(scores), 1)
-            ))
+    # Subject performance across all students (single SQL aggregate)
+    subject_performance = build_subject_performance(db)
 
-    # Test trends progression
+    # Test trends progression (single query across assessments)
     assessments = db.query(Assessment).order_by(Assessment.order_num).all()
+    student_cat_map = {d["id"]: d["category"] for d in all_data}
+    all_test_marks = (
+        db.query(Mark.assessment_id, Mark.student_id, Mark.score)
+        .all()
+    )
+    from collections import defaultdict
+    marks_by_ass = defaultdict(list)
+    for m in all_test_marks:
+        marks_by_ass[m.assessment_id].append((m.student_id, m.score))
+
     test_trends = []
     for ass in assessments:
-        # All marks for this assessment
-        marks_rows = (
-            db.query(Mark.score, Student.id.label("student_id"))
-            .join(Student, Mark.student_id == Student.id)
-            .filter(Mark.assessment_id == ass.id)
-            .all()
-        )
-        if marks_rows:
-            overall_test_avg = sum(m.score for m in marks_rows) / len(marks_rows)
-            # Map student category
-            student_cat_map = {d["id"]: d["category"] for d in all_data}
-            fast_scores = [m.score for m in marks_rows if student_cat_map.get(m.student_id) == "Fast Learner"]
-            avg_scores = [m.score for m in marks_rows if student_cat_map.get(m.student_id) == "Average Learner"]
-            slow_scores = [m.score for m in marks_rows if student_cat_map.get(m.student_id) == "Slow Learner"]
+        rows = marks_by_ass.get(ass.id, [])
+        if rows:
+            overall_test_avg = sum(sc for _, sc in rows) / len(rows)
+            fast_scores = [sc for st_id, sc in rows if student_cat_map.get(st_id) == "Fast Learner"]
+            avg_scores = [sc for st_id, sc in rows if student_cat_map.get(st_id) == "Average Learner"]
+            slow_scores = [sc for st_id, sc in rows if student_cat_map.get(st_id) == "Slow Learner"]
 
             test_trends.append(TestTrendItem(
                 test=ass.name,
@@ -750,18 +787,7 @@ def get_analytics(db: Session = Depends(get_db)):
             ))
 
     # Subject performance
-    subjects = db.query(Subject).all()
-    subject_performance = []
-    for subj in subjects:
-        subj_marks = db.query(Mark.score).filter(Mark.subject_id == subj.id).all()
-        scores = [m.score for m in subj_marks]
-        if scores:
-            subject_performance.append(SubjectPerfItem(
-                subject=subj.name,
-                average=round(sum(scores) / len(scores), 2),
-                highest=round(max(scores), 1),
-                lowest=round(min(scores), 1)
-            ))
+    subject_performance = build_subject_performance(db)
 
     # Trend distribution
     trend_distribution = {

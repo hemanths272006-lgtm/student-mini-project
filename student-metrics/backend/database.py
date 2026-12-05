@@ -22,17 +22,8 @@ if DATABASE_URL:
         DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
     
     try:
-        # Fast connection probe to ensure remote database is active (not paused)
-        probe_engine = create_engine(
-            DATABASE_URL,
-            connect_args={"connect_timeout": 4}
-        )
-        with probe_engine.connect() as conn:
-            pass
-        probe_engine.dispose()
-        print("Connected to Supabase PostgreSQL database successfully.")
-        
-        engine = create_engine(
+        # Build pooled engine and verify connectivity in a single handshake (no duplicate probe connection)
+        pg_engine = create_engine(
             DATABASE_URL,
             pool_size=10,
             max_overflow=20,
@@ -40,14 +31,23 @@ if DATABASE_URL:
             pool_pre_ping=True,
             pool_recycle=300,
             connect_args={
+                "connect_timeout": 5,
                 "keepalives": 1,
                 "keepalives_idle": 30,
                 "keepalives_interval": 10,
                 "keepalives_count": 5
             }
         )
+        with pg_engine.connect() as conn:
+            pass
+        engine = pg_engine
+        print("Connected to Supabase PostgreSQL database successfully.")
     except Exception as err:
         print(f"Notice: Remote database unreachable ({err}). Using resilient local database fallback.")
+        try:
+            pg_engine.dispose()
+        except Exception:
+            pass
         engine = None
 
 if engine is None:
