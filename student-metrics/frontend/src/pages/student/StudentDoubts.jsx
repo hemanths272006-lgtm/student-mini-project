@@ -10,6 +10,7 @@ import {
   Clock,
   GraduationCap
 } from 'lucide-react';
+import CustomSelect from '../../components/CustomSelect';
 
 export const StudentDoubts = () => {
   const [doubts, setDoubts] = useState([]);
@@ -249,18 +250,16 @@ export const StudentDoubts = () => {
             <h3 className="text-lg font-bold text-slate-900 mb-4">Post Academic Question</h3>
             <form onSubmit={handleCreateDoubt} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
-                <select
-                  value={newDoubt.subject_id}
-                  onChange={(e) => setNewDoubt({ ...newDoubt, subject_id: parseInt(e.target.value) })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                  {subjects.map((sub) => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.code ? `${sub.code} - ${sub.name}` : sub.name}
-                    </option>
-                  ))}
-                </select>
+                <CustomSelect
+                  label="Subject"
+                  value={String(newDoubt.subject_id)}
+                  onChange={(val) => setNewDoubt({ ...newDoubt, subject_id: parseInt(val, 10) })}
+                  options={subjects.map((sub) => ({
+                    value: String(sub.id),
+                    label: sub.name,
+                    badge: sub.code,
+                  }))}
+                />
               </div>
 
               <div>

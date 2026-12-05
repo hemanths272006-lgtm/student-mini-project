@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Search
 } from 'lucide-react';
+import CustomSelect from '../components/CustomSelect';
 import {
   LineChart,
   Line,
@@ -156,18 +157,18 @@ export default function StudentReport() {
           </button>
 
           {/* Quick Student Switcher Dropdown */}
-          <div className="relative flex-1 md:w-64">
-            <select
-              value={student.id}
-              onChange={(e) => navigate(`/reports/${e.target.value}`)}
-              className="w-full text-xs font-medium py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {allStudents.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.usn} - {s.name} (Sec {s.section})
-                </option>
-              ))}
-            </select>
+          <div className="relative flex-1 md:w-72">
+            <CustomSelect
+              size="sm"
+              searchable
+              value={String(student.id)}
+              onChange={(val) => navigate(`/reports/${val}`)}
+              options={allStudents.map((s) => ({
+                value: String(s.id),
+                label: `${s.usn} - ${s.name}`,
+                badge: `Sec ${s.section}`,
+              }))}
+            />
           </div>
         </div>
 

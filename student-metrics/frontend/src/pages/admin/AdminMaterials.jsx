@@ -1,29 +1,53 @@
-import React, { useState, useEffect } from 'react';
-import { AdminService, UploadService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
-  FolderOpen,
-  Plus,
-  Trash2,
-  FileText,
-  ExternalLink,
-  BookOpen,
-  Filter,
-  CheckCircle2,
-  AlertCircle
+  AdminService, UploadService, StudentService, DEFAULT_VTU_SUBJECTS,
+  getMaterialFileUrl, resolveFileUrl
+} from '../../services/api';
+import {
+  FolderOpen, Plus, Trash2, Pencil, Eye, Download, BookOpen, Layers,
+  CheckCircle2, AlertCircle, X, UploadCloud, Search, Tag, FileText
 } from 'lucide-react';
+import CustomSelect from '../../components/CustomSelect';
+import PdfPreviewModal from '../../components/PdfPreviewModal';
+
+const TYPE_OPTIONS = [
+  { value: 'All', label: 'All Types' },
+  { value: 'Notes', label: 'Notes' },
+  { value: 'Textbook', label: 'Textbook' },
+  { value: 'PPT', label: 'PPT Slides' },
+  { value: 'Question Paper', label: 'Question Paper' },
+  { value: 'Exercise', label: 'Exercise' },
+  { value: 'Study Schedule', label: 'Lab / Schedule' },
+];
+
+const MODULE_OPTIONS = [
+  { value: 'Module 1', label: 'Module 1' },
+  { value: 'Module 2', label: 'Module 2' },
+  { value: 'Module 3', label: 'Module 3' },
+  { value: 'Module 4', label: 'Module 4' },
+  { value: 'Module 5', label: 'Module 5' },
+  { value: 'General', label: 'General Reference' },
+];
 
 export const AdminMaterials = () => {
   const [materials, setMaterials] = useState([]);
   const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [subjectFilter, setSubjectFilter] = useState('');
+  const [moduleFilter, setModuleFilter] = useState('All');
+  const [typeFilter, setTypeFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [previewItem, setPreviewItem] = useState(null);
   const [formData, setFormData] = useState({
     title: '',
     subject_id: DEFAULT_VTU_SUBJECTS[0].id,
     section: 'All',
     learner_category: 'All',
     material_type: 'Notes',
+    module: 'Module 1',
     file_url: '',
     description: ''
   });
@@ -54,12 +78,42 @@ export const AdminMaterials = () => {
     }
   };
 
+  const openCreateModal = () => {
+    setEditingId(null);
+    setFormData({
+      title: '',
+      subject_id: subjects[0]?.id || 1,
+      section: 'All',
+      learner_category: 'All',
+      material_type: 'Notes',
+      module: 'Module 1',
+      file_url: '',
+      description: ''
+    });
+    setShowModal(true);
+  };
+
+  const openEditModal = (m) => {
+    setEditingId(m.id);
+    setFormData({
+      title: m.title,
+      subject_id: m.subject_id || subjects[0]?.id,
+      section: m.section || 'All',
+      learner_category: m.learner_category || 'All',
+      material_type: m.material_type || 'Notes',
+      module: m.module || 'General',
+      file_url: m.file_url,
+      description: m.description || ''
+    });
+    setShowModal(true);
+  };
+
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     try {
       setUploading(true);
-      const res = await UploadService.uploadFile(file);
+      const res = await UploadService.uploadFile(file, 'materials');
       setFormData((prev) => ({ ...prev, file_url: res.url }));
       setMessage({ type: 'success', text: `File '${file.name}' uploaded successfully.` });
     } catch (err) {
@@ -76,21 +130,18 @@ export const AdminMaterials = () => {
       return;
     }
     try {
-      await AdminService.createMaterial(formData);
+      const payload = { ...formData, subject_id: Number(formData.subject_id) };
+      if (editingId) {
+        await AdminService.updateMaterial(editingId, payload);
+        setMessage({ type: 'success', text: 'Academic material updated successfully.' });
+      } else {
+        await AdminService.createMaterial(payload);
+        setMessage({ type: 'success', text: 'Academic material published successfully.' });
+      }
       setShowModal(false);
-      setMessage({ type: 'success', text: 'Academic material published successfully.' });
-      loadMaterials();
-      setFormData({
-        title: '',
-        subject_id: 1,
-        section: 'All',
-        learner_category: 'All',
-        material_type: 'Notes',
-        file_url: '',
-        description: ''
-      });
+      await loadMaterials();
     } catch (err) {
-      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to create material.' });
+      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to save material.' });
     }
   };
 
@@ -99,237 +150,350 @@ export const AdminMaterials = () => {
     try {
       await AdminService.deleteMaterial(id);
       setMessage({ type: 'success', text: 'Material deleted successfully.' });
-      loadMaterials();
+      await loadMaterials();
     } catch (err) {
-      setMessage({ type: 'error', text: 'Failed to delete material.' });
+      setMessage({ type: 'error', text: 'Delete failed.' });
     }
   };
 
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return materials.filter((m) => {
+      if (subjectFilter && String(m.subject_id) !== String(subjectFilter)) return false;
+      if (moduleFilter !== 'All' && (m.module || 'General') !== moduleFilter) return false;
+      if (typeFilter !== 'All' && m.material_type !== typeFilter) return false;
+      if (q) {
+        const hay = `${m.title} ${m.original_filename || ''} ${m.subject_code || ''} ${m.subject_name || ''} ${m.module || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [materials, subjectFilter, moduleFilter, typeFilter, searchQuery]);
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Academic Study Materials & Resources</h2>
-          <p className="text-sm text-slate-500">
-            Publish remedial notes, challenging exercises, and reference question papers targeted to learner needs.
-          </p>
+      <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
+            <FolderOpen className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Academic Materials Administration</h2>
+            <p className="text-sm text-slate-500">
+              Manage all uploaded VTU PDFs, textbooks, notes & modules across every department subject
+            </p>
+          </div>
         </div>
         <button
-          onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-all shadow-md shadow-blue-600/20"
+          type="button"
+          onClick={openCreateModal}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md hover:opacity-95"
         >
           <Plus className="w-4 h-4" />
-          <span>Upload New Resource</span>
+          <span>Add Study Material</span>
         </button>
+      </div>
+
+      {/* Custom Filter Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-white p-4 rounded-2xl border border-pink-100 shadow-xs">
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">Search Materials</label>
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Title or filename..."
+              className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+            />
+          </div>
+        </div>
+        <CustomSelect
+          label="Filter by Subject"
+          value={subjectFilter}
+          onChange={setSubjectFilter}
+          icon={BookOpen}
+          clearable
+          placeholder="All Subjects"
+          options={[
+            { value: '', label: 'All Subjects' },
+            ...subjects.map((s) => ({ value: String(s.id), label: s.name, badge: s.code })),
+          ]}
+        />
+        <CustomSelect
+          label="Filter by Module"
+          value={moduleFilter}
+          onChange={setModuleFilter}
+          icon={Layers}
+          options={[{ value: 'All', label: 'All Modules' }, ...MODULE_OPTIONS]}
+        />
+        <CustomSelect
+          label="Filter by Type"
+          value={typeFilter}
+          onChange={setTypeFilter}
+          icon={Tag}
+          options={TYPE_OPTIONS}
+        />
       </div>
 
       {message && (
         <div
-          className={`p-4 rounded-xl flex items-center gap-2 text-sm ${
+          className={`p-3.5 rounded-xl border text-sm font-medium flex items-center justify-between ${
             message.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-red-50 text-red-800 border border-red-200'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
           }`}
         >
-          {message.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
-          ) : (
-            <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
-          )}
-          <span>{message.text}</span>
+          <span className="flex items-center gap-2">
+            {message.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            {message.text}
+          </span>
+          <button type="button" onClick={() => setMessage(null)} className="text-xs underline">
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* Materials Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {loading ? (
-          <div className="col-span-full p-16 text-center">
-            <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          </div>
-        ) : materials.length === 0 ? (
-          <div className="col-span-full bg-white p-12 text-center rounded-2xl border border-slate-200 text-slate-400">
-            No study materials published yet.
-          </div>
-        ) : (
-          materials.map((m) => (
-            <div
-              key={m.id}
-              className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-blue-400 transition-all"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="px-2.5 py-1 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                    {m.subject_name}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                      m.learner_category === 'Fast Learner'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : m.learner_category === 'Slow Learner'
-                        ? 'bg-red-100 text-red-800'
-                        : m.learner_category === 'Average Learner'
-                        ? 'bg-blue-100 text-blue-800'
-                        : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {m.learner_category}
-                  </span>
+      {loading ? (
+        <div className="p-12 text-center bg-white rounded-2xl border border-pink-100">
+          <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin mx-auto" />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filtered.map((m) => {
+            const isInternal = m.file_url && m.file_url.startsWith('/uploads/');
+            const viewHref = isInternal ? getMaterialFileUrl(m.id, false) : resolveFileUrl(m.file_url);
+            const downloadHref = isInternal ? getMaterialFileUrl(m.id, true) : resolveFileUrl(m.file_url);
+
+            return (
+              <div
+                key={m.id}
+                className="bg-white rounded-2xl border border-pink-100 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-bold">
+                      {m.subject_code || 'VTU'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-md bg-pink-50 text-rose-700 border border-pink-200 text-[10px] font-bold">
+                        {m.module || 'General'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                        {m.material_type}
+                      </span>
+                    </div>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900">{m.title}</h3>
+                  <p className="text-xs text-rose-600 font-medium">{m.subject_name}</p>
+                  {m.description && <p className="text-xs text-slate-500 line-clamp-2">{m.description}</p>}
+                  {m.original_filename && (
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/70 text-[11px] text-slate-600">
+                      <span className="inline-flex items-center gap-1.5 truncate font-mono">
+                        <FileText className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                        <span className="truncate">{m.original_filename}</span>
+                      </span>
+                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700">
+                        {m.file_format || 'PDF'}{m.file_size_label && m.file_size > 0 ? ` • ${m.file_size_label}` : ''}
+                      </span>
+                    </div>
+                  )}
                 </div>
-                <h4 className="font-bold text-slate-900 text-base leading-snug">{m.title}</h4>
-                <p className="text-xs text-slate-500 mt-2 line-clamp-2">{m.description || 'No description provided.'}</p>
-                <div className="flex items-center gap-2 mt-3 text-xs text-slate-400">
-                  <span className="font-medium text-slate-600">{m.material_type}</span>
-                  <span>&bull;</span>
-                  <span>Target: Section {m.section}</span>
+
+                <div className="pt-3 border-t border-pink-50 space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>By {m.uploaded_by} • {m.created_at}</span>
+                    <span>{m.learner_category}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewItem({
+                          title: m.title,
+                          subtitle: `${m.subject_code} • ${m.module || 'General'}${m.original_filename ? ` • ${m.original_filename}` : ''}`,
+                          fileUrl: viewHref,
+                          downloadUrl: downloadHref,
+                          fileType: 'pdf',
+                        })
+                      }
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-xl bg-pink-50 text-rose-700 border border-pink-200 text-xs font-bold hover:bg-pink-100"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> View
+                    </button>
+                    <a
+                      href={downloadHref}
+                      download={m.original_filename || true}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-bold hover:opacity-95"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Download
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(m)}
+                      className="p-2 rounded-xl border border-pink-200 text-slate-600 hover:bg-pink-50 hover:text-rose-600"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(m.id)}
+                      className="p-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
+            );
+          })}
+        </div>
+      )}
 
-              <div className="flex items-center justify-between mt-5 pt-3 border-t border-slate-100">
-                <a
-                  href={m.file_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Access Material</span>
-                </a>
-                <button
-                  onClick={() => handleDelete(m.id)}
-                  className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                  title="Delete resource"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* Upload Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
-            <h3 className="text-lg font-bold text-slate-900 mb-4">Publish Academic Material</h3>
-            <form onSubmit={handleSubmit} className="space-y-4">
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowModal(false)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-pink-100 pb-3">
+              <h3 className="text-lg font-bold text-slate-900">
+                {editingId ? 'Edit Study Material' : 'Add Study Material'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="p-1.5 rounded-xl hover:bg-pink-50 text-slate-400 hover:text-rose-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Resource Title</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Material Title</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Data Structures Remedial Revision Guide"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
-                  <select
-                    value={formData.subject_id}
-                    onChange={(e) => setFormData({ ...formData, subject_id: parseInt(e.target.value) })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.code} - {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Target Section</label>
-                  <select
-                    value={formData.section}
-                    onChange={(e) => setFormData({ ...formData, section: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="All">All Sections</option>
-                    <option value="A">Section A</option>
-                    <option value="B">Section B</option>
-                    <option value="C">Section C</option>
-                  </select>
-                </div>
+                <CustomSelect
+                  label="Subject"
+                  value={String(formData.subject_id)}
+                  onChange={(val) => setFormData({ ...formData, subject_id: Number(val) })}
+                  icon={BookOpen}
+                  options={subjects.map((s) => ({ value: String(s.id), label: s.name, badge: s.code }))}
+                />
+                <CustomSelect
+                  label="Module"
+                  value={formData.module}
+                  onChange={(val) => setFormData({ ...formData, module: val })}
+                  icon={Layers}
+                  options={MODULE_OPTIONS}
+                />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Target Learner Category</label>
-                  <select
-                    value={formData.learner_category}
-                    onChange={(e) => setFormData({ ...formData, learner_category: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="All">All Learners</option>
-                    <option value="Fast Learner">Fast Learners (&ge; 75%)</option>
-                    <option value="Average Learner">Average Learners (50-74%)</option>
-                    <option value="Slow Learner">Slow Learners (&lt; 50%)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Resource Type</label>
-                  <select
-                    value={formData.material_type}
-                    onChange={(e) => setFormData({ ...formData, material_type: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="Notes">Lecture Notes / PDF</option>
-                    <option value="Exercise">Challenging Exercise</option>
-                    <option value="Question Paper">Previous Year Paper</option>
-                    <option value="Study Schedule">Remedial Schedule</option>
-                  </select>
-                </div>
+              <div className="grid grid-cols-3 gap-3">
+                <CustomSelect
+                  label="Section"
+                  value={formData.section}
+                  onChange={(val) => setFormData({ ...formData, section: val })}
+                  options={[
+                    { value: 'All', label: 'All Sections' },
+                    { value: 'A', label: 'Section A' },
+                    { value: 'B', label: 'Section B' },
+                    { value: 'C', label: 'Section C' },
+                  ]}
+                />
+                <CustomSelect
+                  label="Learner Level"
+                  value={formData.learner_category}
+                  onChange={(val) => setFormData({ ...formData, learner_category: val })}
+                  options={[
+                    { value: 'All', label: 'All Learners' },
+                    { value: 'Fast Learner', label: 'Fast Learner' },
+                    { value: 'Average Learner', label: 'Average Learner' },
+                    { value: 'Slow Learner', label: 'Slow Learner' },
+                  ]}
+                />
+                <CustomSelect
+                  label="Type"
+                  value={formData.material_type}
+                  onChange={(val) => setFormData({ ...formData, material_type: val })}
+                  options={[
+                    { value: 'Notes', label: 'Notes' },
+                    { value: 'Textbook', label: 'Textbook' },
+                    { value: 'PPT', label: 'PPT Slides' },
+                    { value: 'Question Paper', label: 'Question Paper' },
+                    { value: 'Exercise', label: 'Exercise' },
+                  ]}
+                />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Upload File (PDF/Image)</label>
-                <input
-                  type="file"
-                  onChange={handleFileUpload}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700"
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
                 />
-                {uploading && <p className="text-xs text-blue-600 mt-1">Uploading file...</p>}
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-pink-50/50 border border-pink-200/80 space-y-2">
+                <label className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white border border-dashed border-pink-300 cursor-pointer hover:bg-pink-50 text-xs font-semibold text-slate-700">
+                  <UploadCloud className="w-4 h-4 text-pink-500" />
+                  <span>{uploading ? 'Uploading...' : 'Upload PDF / Document'}</span>
+                  <input type="file" onChange={handleFileUpload} className="hidden" />
+                </label>
                 {formData.file_url && (
-                  <p className="text-xs text-emerald-600 mt-1 truncate">Attached: {formData.file_url}</p>
+                  <p className="text-[11px] text-emerald-700 font-semibold truncate">
+                    File: {formData.file_url}
+                  </p>
                 )}
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Description / Instructions</label>
-                <textarea
-                  rows={2}
-                  placeholder="Recommended study steps..."
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50"
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploading}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-md shadow-blue-600/20 disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md"
                 >
-                  Publish Material
+                  {editingId ? 'Save Update' : 'Publish'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      <PdfPreviewModal
+        isOpen={Boolean(previewItem)}
+        onClose={() => setPreviewItem(null)}
+        title={previewItem?.title}
+        subtitle={previewItem?.subtitle}
+        fileUrl={previewItem?.fileUrl}
+        downloadUrl={previewItem?.downloadUrl}
+        fileType={previewItem?.fileType}
+      />
     </div>
   );
 };
-

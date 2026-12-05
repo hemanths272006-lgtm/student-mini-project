@@ -286,6 +286,16 @@ class TestCreateRequest(BaseModel):
 class TestSubmitRequest(BaseModel):
     answers: Dict[str, str]  # question_id -> chosen option
 
+class TestUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    subject_id: Optional[int] = None
+    section: Optional[str] = None
+    duration_minutes: Optional[int] = None
+    total_marks: Optional[float] = None
+    passing_marks: Optional[float] = None
+    is_active: Optional[bool] = None
+    questions: Optional[List[QuestionCreate]] = None
+
 # ====================================================
 # 5. STUDY PROOFS & DOUBTS SCHEMAS (NEW)
 # ====================================================
@@ -298,8 +308,16 @@ class StudyProofCreate(BaseModel):
     file_type: str = "image"
     study_duration_minutes: int = 60
 
+class StudyProofUpdateRequest(BaseModel):
+    subject_id: Optional[int] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    file_url: Optional[str] = None
+    file_type: Optional[str] = None
+    study_duration_minutes: Optional[int] = None
+
 class StudyProofVerifyRequest(BaseModel):
-    status: str  # "Verified", "Rejected", "Resubmission Required"
+    status: str  # "Approved", "Verified", "Rejected", "Resubmission Required"
     feedback: Optional[str] = None
 
 class DoubtCreateRequest(BaseModel):
@@ -322,8 +340,19 @@ class StudyMaterialCreateRequest(BaseModel):
     subject_id: int
     section: str = "All"
     learner_category: str = "All"  # "All", "Fast Learner", "Average Learner", "Slow Learner"
-    material_type: str = "Notes"   # "Notes", "Exercise", "Video Link", "Question Paper"
+    material_type: str = "Notes"   # "Notes", "Exercise", "Video Link", "Question Paper", "PPT", "Textbook"
+    module: str = "General"        # "Module 1", "Module 2", ..., "General"
     file_url: str
+    description: Optional[str] = None
+
+class StudyMaterialUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    subject_id: Optional[int] = None
+    section: Optional[str] = None
+    learner_category: Optional[str] = None
+    material_type: Optional[str] = None
+    module: Optional[str] = None
+    file_url: Optional[str] = None
     description: Optional[str] = None
 
 class PreviousYearPaperCreate(BaseModel):
@@ -332,3 +361,46 @@ class PreviousYearPaperCreate(BaseModel):
     semester: int = 5
     academic_year: str = "2025"
     file_url: str
+
+# ====================================================
+# 7. TIMETABLE & ATTENDANCE SCHEMAS
+# ====================================================
+
+class TimetableSlotCreate(BaseModel):
+    section: str
+    day_of_week: str
+    period_number: int = 1
+    slot_type: str = "Lecture"  # "Lecture", "Lab", "Break", "Lunch"
+    start_time: str
+    end_time: str
+    subject_id: Optional[int] = None
+    lecturer_name: Optional[str] = ""
+    room_number: Optional[str] = "CR-201"
+
+class TimetableSlotUpdate(BaseModel):
+    section: Optional[str] = None
+    day_of_week: Optional[str] = None
+    period_number: Optional[int] = None
+    slot_type: Optional[str] = None
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
+    subject_id: Optional[int] = None
+    lecturer_name: Optional[str] = None
+    room_number: Optional[str] = None
+
+class AttendanceMarkItem(BaseModel):
+    student_id: int
+    status: str  # "Present", "Absent", "On Duty"
+    remarks: Optional[str] = None
+
+class AttendanceBatchMarkRequest(BaseModel):
+    subject_id: int
+    section: str
+    attendance_date: str  # YYYY-MM-DD
+    session_label: str = "Period 1"
+    allow_update: bool = False
+    records: List[AttendanceMarkItem]
+
+class AttendanceSingleUpdateRequest(BaseModel):
+    status: str  # "Present", "Absent", "On Duty"
+    remarks: Optional[str] = None

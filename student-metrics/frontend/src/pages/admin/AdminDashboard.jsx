@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AdminService } from '../../services/api';
 import {
   Users,
@@ -10,7 +11,10 @@ import {
   AlertTriangle,
   Clock,
   CheckCircle,
-  FileText
+  FileText,
+  BookOpen,
+  CalendarDays,
+  UserCheck
 } from 'lucide-react';
 import {
   PieChart,
@@ -27,6 +31,7 @@ import {
 } from 'recharts';
 
 export const AdminDashboard = () => {
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -145,45 +150,72 @@ export const AdminDashboard = () => {
         </div>
       </div>
 
-      {/* KPI Cards Row 2 - Governance Status */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+      {/* KPI Cards Row 2 - Governance Status (1-Click Navigation) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div
+          onClick={() => navigate('/admin/lecturers')}
+          className="bg-white p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
+        >
+          <div className="w-10 h-10 rounded-lg bg-pink-50 text-rose-600 flex items-center justify-center shrink-0">
             <GraduationCap className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs text-slate-500">Registered Faculty</p>
-            <p className="text-lg font-bold text-slate-800">{kpis.total_lecturers} Lecturers</p>
+            <p className="text-base font-bold text-slate-800">
+              {kpis.total_lecturers} Lecturers ({kpis.pending_lecturer_verifications} Pending)
+            </p>
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/30 shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
-            <Clock className="w-5 h-5" />
+        <div
+          onClick={() => navigate('/admin/sections')}
+          className="bg-white p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
+        >
+          <div className="w-10 h-10 rounded-lg bg-rose-50 text-pink-600 flex items-center justify-center shrink-0">
+            <BookOpen className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-amber-800">Pending Faculty Approval</p>
-            <p className="text-lg font-bold text-amber-900">{kpis.pending_lecturer_verifications} Pending</p>
+            <p className="text-xs text-slate-500">Configured Subjects</p>
+            <p className="text-base font-bold text-slate-800">{kpis.total_subjects || 9} VTU Subjects</p>
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-blue-200 bg-blue-50/30 shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
+        <div
+          onClick={() => navigate('/admin/attendance')}
+          className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/30 shadow-sm hover:border-emerald-400 cursor-pointer flex items-center gap-3"
+        >
+          <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <UserCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs text-emerald-800">Attendance Overview</p>
+            <p className="text-base font-bold text-emerald-900">{kpis.average_attendance}% Avg</p>
+          </div>
+        </div>
+
+        <div
+          onClick={() => navigate('/admin/timetable')}
+          className="bg-white p-4 rounded-xl border border-blue-200 bg-blue-50/30 shadow-sm hover:border-blue-400 cursor-pointer flex items-center gap-3"
+        >
+          <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+            <CalendarDays className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs text-blue-800">Weekly Timetable</p>
+            <p className="text-base font-bold text-blue-900">Manage Mon–Sat</p>
+          </div>
+        </div>
+
+        <div
+          onClick={() => navigate('/admin/materials')}
+          className="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/30 shadow-sm hover:border-amber-400 cursor-pointer flex items-center gap-3"
+        >
+          <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-blue-800">Pending Study Proofs</p>
-            <p className="text-lg font-bold text-blue-900">{kpis.pending_study_proofs} Submissions</p>
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-purple-200 bg-purple-50/30 shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
-            <HelpCircle className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-purple-800">Unanswered Doubts</p>
-            <p className="text-lg font-bold text-purple-900">{kpis.pending_doubts} Doubts</p>
+            <p className="text-xs text-amber-800">Study Materials & Proofs</p>
+            <p className="text-base font-bold text-amber-900">{kpis.pending_study_proofs} Proofs Pending</p>
           </div>
         </div>
       </div>

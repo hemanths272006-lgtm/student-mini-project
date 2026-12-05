@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import datetime, date
 from sqlalchemy import (
-    Column, Integer, String, Float, Boolean, Text, DateTime, ForeignKey, UniqueConstraint
+    Column, Integer, String, Float, Boolean, Text, DateTime, Date, ForeignKey, UniqueConstraint
 )
 from sqlalchemy.orm import relationship
 from database import Base
@@ -27,6 +27,7 @@ class Student(Base):
     proofs = relationship("StudyProof", back_populates="student", cascade="all, delete-orphan")
     doubts = relationship("Doubt", back_populates="student", cascade="all, delete-orphan")
     test_attempts = relationship("StudentTestAttempt", back_populates="student", cascade="all, delete-orphan")
+    attendance_records = relationship("AttendanceRecord", back_populates="student", cascade="all, delete-orphan")
 
 class Subject(Base):
     __tablename__ = "subjects"
@@ -198,6 +199,7 @@ class StudyProof(Base):
     verified_by = Column(Integer, ForeignKey("lecturers.id"), nullable=True)
     verified_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     student = relationship("Student", back_populates="proofs")
     subject = relationship("Subject")
@@ -249,7 +251,8 @@ class StudyMaterial(Base):
     subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
     section = Column(String(5), default="All")  # "All", "A", "B", "C"
     learner_category = Column(String(30), default="All")  # "All", "Fast Learner", "Average Learner", "Slow Learner"
-    material_type = Column(String(30), default="Notes")  # "Notes", "Exercise", "Video Link", "Question Paper", "Study Schedule"
+    material_type = Column(String(30), default="Notes")  # "Notes", "Exercise", "Video Link", "Question Paper", "Study Schedule", "PPT", "Textbook"
+    module = Column(String(50), default="General")  # "Module 1", "Module 2", ..., "General"
     file_url = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=True)
@@ -282,14 +285,39 @@ class Timetable(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     section = Column(String(5), nullable=False, index=True)  # "A", "B", "C"
-    day_of_week = Column(String(15), nullable=False)  # "Monday", "Tuesday", etc.
-    start_time = Column(String(10), nullable=False)  # "09:00 AM"
-    end_time = Column(String(10), nullable=False)  # "10:00 AM"
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
-    lecturer_name = Column(String(100), nullable=False)
-    room_number = Column(String(20), default="CR-201")
+    day_of_week = Column(String(15), nullable=False)  # "Monday" .. "Saturday"
+    period_number = Column(Integer, default=1)  # 1..8 (ordered rows including breaks)
+    slot_type = Column(String(20), default="Lecture")  # "Lecture", "Lab", "Break", "Lunch"
+    start_time = Column(String(15), nullable=False)  # "09:00 AM"
+    end_time = Column(String(15), nullable=False)  # "10:00 AM"
+    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=True)
+    lecturer_name = Column(String(100), nullable=True, default="")
+    room_number = Column(String(30), default="CR-201")
 
     subject = relationship("Subject")
+
+class AttendanceRecord(Base):
+    __tablename__ = "attendance_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True)
+    lecturer_id = Column(Integer, ForeignKey("lecturers.id", ondelete="SET NULL"), nullable=True, index=True)
+    section = Column(String(5), nullable=False, index=True)
+    attendance_date = Column(Date, nullable=False, index=True)
+    session_label = Column(String(40), default="Period 1", nullable=False)
+    status = Column(String(20), default="Present", nullable=False)  # "Present", "Absent", "On Duty"
+    remarks = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    student = relationship("Student", back_populates="attendance_records")
+    subject = relationship("Subject")
+    lecturer = relationship("Lecturer")
+
+    __table_args__ = (
+        UniqueConstraint("student_id", "subject_id", "attendance_date", "session_label", name="uq_attendance_session"),
+    )
 
 class Notification(Base):
     __tablename__ = "notifications"

@@ -16,6 +16,7 @@ import {
   Building,
   Hash
 } from 'lucide-react';
+import CustomSelect from '../components/CustomSelect';
 
 export const RegisterPage = () => {
   const { register, loginWithGoogle } = useAuth();
@@ -248,18 +249,16 @@ export const RegisterPage = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Section
-                  </label>
-                  <select
+                  <CustomSelect
+                    label="Section"
                     value={section}
-                    onChange={(e) => setSection(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-white border border-pink-200 text-slate-900 rounded-2xl text-sm focus:outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-500/20 transition-all"
-                  >
-                    <option value="A">Section A</option>
-                    <option value="B">Section B</option>
-                    <option value="C">Section C</option>
-                  </select>
+                    onChange={setSection}
+                    options={[
+                      { value: 'A', label: 'Section A' },
+                      { value: 'B', label: 'Section B' },
+                      { value: 'C', label: 'Section C' },
+                    ]}
+                  />
                 </div>
               </div>
             ) : (

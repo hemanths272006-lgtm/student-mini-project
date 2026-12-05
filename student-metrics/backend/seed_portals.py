@@ -1,10 +1,11 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 import json
+import random
 from sqlalchemy.orm import Session
 from models import (
     User, Lecturer, SubjectAssignment, OnlineTest, TestQuestion,
     StudentTestAttempt, StudyProof, Doubt, DoubtReply, StudyMaterial,
-    PreviousYearPaper, Timetable, Notification, ActivityLog,
+    PreviousYearPaper, Timetable, AttendanceRecord, Notification, ActivityLog,
     Student, Subject, Assessment, Mark
 )
 from auth import hash_password
@@ -16,7 +17,8 @@ def seed_portals_data(db: Session):
     """
     user_count = db.query(User).count()
     if user_count > 0:
-        print(f"Users and portal data already present ({user_count} users). Skipping portal seeding.")
+        print(f"Users and portal data already present ({user_count} users). Running incremental VTU upgrade check...")
+        ensure_vtu_upgrade_data(db)
         return
 
     print("Seeding Users, Lecturers, VTU V-Sem Tests, Proofs, Doubts, and Study Materials...")
@@ -612,4 +614,487 @@ def seed_portals_data(db: Session):
     ))
 
     db.commit()
+    ensure_vtu_upgrade_data(db)
     print("Portal seed data successfully initialized!")
+
+
+def ensure_vtu_upgrade_data(db: Session):
+    """
+    Idempotently upgrades an existing or newly seeded DB with:
+    1. Individual User accounts for every student (no shared student account).
+    2. All 6 real attached BCS501 PDFs & real PDF files for other VTU subjects + modules.
+    3. Full Monday-Saturday timetable with Periods, Morning Break & Lunch Break.
+    4. Strictly subject-specific Online Tests across BCS501, BCS502, BCS503, BCSL504, BRMK557.
+    5. Subject-wise AttendanceRecord history aligned with Student.attendance.
+    """
+    subjects = {s.name: s for s in db.query(Subject).all()}
+    se_sub = subjects.get("Software Engineering & Project Management")
+    cn_sub = subjects.get("Computer Networks")
+    toc_sub = subjects.get("Theory of Computation")
+    wt_sub = subjects.get("Web Technology Lab")
+    pec_sub = subjects.get("Professional Elective Course")
+    mp_sub = subjects.get("Mini Project")
+    rm_sub = subjects.get("Research Methodology and IPR")
+    es_sub = subjects.get("Environmental Studies and E-waste Management")
+    mc_sub = subjects.get("NSS / Physical Education / Yoga")
+
+    lecs = {l.employee_id: l for l in db.query(Lecturer).all()}
+    lec_primary = lecs.get("LEC001") or db.query(Lecturer).first()
+    lec_toc = lecs.get("LEC002") or lec_primary
+    lec_cn = lecs.get("LEC003") or lec_primary
+    lec_rm = lecs.get("LEC004") or lec_primary
+    lec_es = lecs.get("LEC005") or lec_primary
+    lec_pec = lecs.get("LEC006") or lec_primary
+    admin_user = db.query(User).filter(User.role == "admin").first()
+    uploader_uid = lec_primary.user_id if lec_primary else (admin_user.id if admin_user else None)
+
+    # ----------------------------------------------------
+    # 1. INDIVIDUAL STUDENT ACCOUNTS FOR ALL STUDENTS
+    # ----------------------------------------------------
+    unlinked_students = db.query(Student).filter(Student.user_id == None).order_by(Student.id).all()
+    if unlinked_students:
+        existing_emails = {r[0].lower() for r in db.query(User.email).all() if r[0]}
+        default_pw_hash = hash_password("student123")
+        created_count = 0
+        for st in unlinked_students:
+            email_addr = f"{st.usn.lower()}@studentmetrics.edu"
+            if email_addr in existing_emails:
+                existing_u = db.query(User).filter(User.email == email_addr).first()
+                if existing_u:
+                    st.user_id = existing_u.id
+                continue
+            u = User(
+                email=email_addr,
+                name=st.name,
+                role="student",
+                password_hash=default_pw_hash,
+                is_active=True,
+                created_at=datetime.utcnow()
+            )
+            db.add(u)
+            db.flush()
+            st.user_id = u.id
+            existing_emails.add(email_addr)
+            created_count += 1
+        if created_count > 0:
+            db.commit()
+            print(f"Provisioned {created_count} individual student login accounts.")
+
+    # ----------------------------------------------------
+    # 2. REAL STUDY MATERIALS (INCLUDING ALL 6 ATTACHED BCS501 PDFs) + PAPERS
+    # ----------------------------------------------------
+    legacy_url_fixes = {
+        "https://example.com/materials/bcs501-advanced.pdf": ("/uploads/materials/BCS501_Module_3_Pressman_Ch3_Ch4.pdf", "Module 3"),
+        "https://example.com/materials/bcs501-foundations.pdf": ("/uploads/materials/BCS501_Module_1_Intro_and_Process_Models.pdf", "Module 1"),
+        "https://example.com/materials/bcs502-question-bank.pdf": ("/uploads/materials/BCS502_Module_1_Network_Layers_and_Subnetting.pdf", "Module 1"),
+        "https://example.com/materials/bcs503-advanced.pdf": ("/uploads/materials/BCS503_Module_1_Automata_and_Formal_Languages.pdf", "Module 2"),
+        "https://example.com/materials/bcs503-remedial.pdf": ("/uploads/materials/BCS503_Module_1_Automata_and_Formal_Languages.pdf", "Module 1"),
+        "https://example.com/materials/bcsl504-lab-manual.pdf": ("/uploads/materials/BCSL504_Web_Technology_Lab_Manual.pdf", "Module 1"),
+    }
+    mat_updated = False
+    for mat in db.query(StudyMaterial).all():
+        if mat.file_url in legacy_url_fixes:
+            new_url, new_mod = legacy_url_fixes[mat.file_url]
+            mat.file_url = new_url
+            mat.module = new_mod
+            mat_updated = True
+        elif not mat.module:
+            mat.module = "General"
+            mat_updated = True
+    if mat_updated:
+        db.commit()
+
+    real_materials_catalog = [
+        # All 6 Attached BCS501 PDFs
+        {
+            "title": "BCS501 Module 1 Notes: Introduction & Software Process Models",
+            "subj": se_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 1",
+            "url": "/uploads/materials/BCS501_Module_1_Intro_and_Process_Models.pdf",
+            "desc": "Comprehensive VTU BCS501 Module 1 lecture notes covering software engineering fundamentals, process frameworks, Waterfall, Incremental, Evolutionary, Spiral, and Concurrent process models."
+        },
+        {
+            "title": "BCS501 Module 1 Textbook: Software & Process Models (Pressman Ch 1-2)",
+            "subj": se_sub, "sec": "All", "cat": "All", "type": "Textbook", "module": "Module 1",
+            "url": "/uploads/materials/BCS501_Module_1_Pressman_Ch1_Ch2.pdf",
+            "desc": "Official Pressman reference textbook chapters for BCS501 Module 1: The Nature of Software, Software Engineering Practice, and Generic Process Models."
+        },
+        {
+            "title": "BCS501 Module 2 Notes: Understanding Requirements & Analysis Classes",
+            "subj": se_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 2",
+            "url": "/uploads/materials/BCS501_Module_2_Requirements_and_Classes.pdf",
+            "desc": "VTU BCS501 Module 2 notes covering Requirements Engineering tasks, Elicitation, SRS, Scenario-based modeling, Use Cases, Data & Class modeling."
+        },
+        {
+            "title": "BCS501 Module 2 Textbook: Requirements Modeling & Flow (Pressman Ch 5-7)",
+            "subj": se_sub, "sec": "All", "cat": "All", "type": "Textbook", "module": "Module 2",
+            "url": "/uploads/materials/BCS501_Module_2_Pressman_Ch5_to_Ch7.pdf",
+            "desc": "Detailed Pressman textbook chapters (Chapters 5, 6, and 7) covering Requirements Validation, Scenario/Class modeling, Flow/Behavioral models, and WebApp requirements."
+        },
+        {
+            "title": "BCS501 Module 3 Notes: Agile Development & Engineering Principles",
+            "subj": se_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 3",
+            "url": "/uploads/materials/BCS501_Module_3_Agile_and_Principles.pdf",
+            "desc": "VTU BCS501 Module 3 lecture notes covering Agility, Extreme Programming (XP), Scrum sprints, Kanban, and Core Software Engineering Practice Principles."
+        },
+        {
+            "title": "BCS501 Module 3 Textbook: Agile Process & Principles (Pressman Ch 3-4)",
+            "subj": se_sub, "sec": "All", "cat": "All", "type": "Textbook", "module": "Module 3",
+            "url": "/uploads/materials/BCS501_Module_3_Pressman_Ch3_Ch4.pdf",
+            "desc": "Pressman reference textbook chapters 3 & 4 covering Agile Manifesto, Agile Process Models (XP, ASD, Scrum, DSDM, Crystal), and Principles that Guide Practice."
+        },
+        # Supporting VTU V-Sem Materials
+        {
+            "title": "BCS502 Module 1-2 Notes: OSI/TCP-IP, Subnetting & Routing Protocols",
+            "subj": cn_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 1",
+            "url": "/uploads/materials/BCS502_Module_1_Network_Layers_and_Subnetting.pdf",
+            "desc": "Unit-wise Computer Networks guide covering IPv4 CIDR subnetting, framing, CRC, Distance Vector & Link-State routing, and TCP congestion control."
+        },
+        {
+            "title": "BCS503 Module 1 Workbook: DFA, NFA, Pumping Lemma & CFG",
+            "subj": toc_sub, "sec": "All", "cat": "All", "type": "Exercise", "module": "Module 1",
+            "url": "/uploads/materials/BCS503_Module_1_Automata_and_Formal_Languages.pdf",
+            "desc": "Worked examples on NFA to DFA subset construction, Regular Expressions, Context-Free Grammars, CNF conversion, and PDA transitions."
+        },
+        {
+            "title": "BCSL504 Practical Lab Manual: HTML5, CSS3, DOM & REST APIs",
+            "subj": wt_sub, "sec": "All", "cat": "All", "type": "Study Schedule", "module": "Module 1",
+            "url": "/uploads/materials/BCSL504_Web_Technology_Lab_Manual.pdf",
+            "desc": "Complete VTU Web Technology Lab experiment manual with structured exercises for responsive web layouts, JS DOM events, and REST APIs."
+        },
+        {
+            "title": "BRMK557 Module 1 Notes: Research Design, Ethics & IPR Patents",
+            "subj": rm_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 1",
+            "url": "/uploads/materials/BRMK557_Module_1_Research_Methodology_and_IPR.pdf",
+            "desc": "Module 1 notes on engineering research formulation, hypothesis testing, publication ethics, patents, copyrights, and trademarks."
+        },
+        {
+            "title": "BCS508 Module 1 Guide: Environmental Sustainability & E-Waste Rules",
+            "subj": es_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 1",
+            "url": "/uploads/materials/BCS508_Module_1_Environmental_Studies_Ewaste.pdf",
+            "desc": "Study guide covering ecosystems, renewable energy, pollution abatement, and Indian E-Waste Management & EPR regulations."
+        },
+        {
+            "title": "BCS515x Module 1 Primer: Cloud Architecture & Distributed Consensus",
+            "subj": pec_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 1",
+            "url": "/uploads/materials/BCS515x_Professional_Elective_Overview.pdf",
+            "desc": "Professional Elective study notes on virtualization, container orchestration, CAP theorem, and distributed fault tolerance."
+        },
+    ]
+
+    existing_mat_urls = {m[0] for m in db.query(StudyMaterial.file_url).all()}
+    added_mats = 0
+    for idx, item in enumerate(real_materials_catalog):
+        if item["subj"] and item["url"] not in existing_mat_urls:
+            db.add(StudyMaterial(
+                title=item["title"],
+                subject_id=item["subj"].id,
+                section=item["sec"],
+                learner_category=item["cat"],
+                material_type=item["type"],
+                module=item["module"],
+                file_url=item["url"],
+                description=item["desc"],
+                uploaded_by=uploader_uid,
+                created_at=datetime.utcnow() - timedelta(days=max(1, 6 - (idx % 5)))
+            ))
+            existing_mat_urls.add(item["url"])
+            added_mats += 1
+    if added_mats > 0:
+        db.commit()
+
+    # Fix question paper URLs if pointing to example.com
+    papers_updated = False
+    for paper in db.query(PreviousYearPaper).all():
+        if paper.file_url and paper.file_url.startswith("https://example.com/papers/"):
+            fname = paper.file_url.rsplit("/", 1)[-1]
+            paper.file_url = f"/uploads/papers/{fname}"
+            papers_updated = True
+    if papers_updated:
+        db.commit()
+
+    # ----------------------------------------------------
+    # 3. FULL MONDAY TO SATURDAY COLLEGE TIMETABLE
+    # ----------------------------------------------------
+    has_sat = db.query(Timetable).filter(Timetable.day_of_week == "Saturday").count() > 0
+    has_break = db.query(Timetable).filter(Timetable.slot_type == "Break").count() > 0
+    if not (has_sat and has_break):
+        db.query(Timetable).delete()
+        db.flush()
+
+        lec_name = {
+            "SE": lec_primary.user.name if (lec_primary and lec_primary.user) else "Dr. Vikram Hegde",
+            "CN": lec_cn.user.name if (lec_cn and lec_cn.user) else "Prof. Sunita Nair",
+            "TOC": lec_toc.user.name if (lec_toc and lec_toc.user) else "Prof. Anitha Rao",
+            "WT": lec_primary.user.name if (lec_primary and lec_primary.user) else "Dr. Vikram Hegde",
+            "RM": lec_rm.user.name if (lec_rm and lec_rm.user) else "Prof. Rajesh Kulkarni",
+            "ES": lec_es.user.name if (lec_es and lec_es.user) else "Prof. Meera Shenoy",
+            "PEC": lec_pec.user.name if (lec_pec and lec_pec.user) else "Dr. Chetan Joshi",
+            "MP": lec_pec.user.name if (lec_pec and lec_pec.user) else "Dr. Chetan Joshi",
+            "MC": "Dept. Activity Coordinator",
+        }
+        sub_map = {
+            "SE": se_sub, "CN": cn_sub, "TOC": toc_sub, "WT": wt_sub,
+            "RM": rm_sub, "ES": es_sub, "PEC": pec_sub, "MP": mp_sub, "MC": mc_sub
+        }
+
+        # Standard 8-row daily grid (6 periods + Morning Break + Lunch Break) across Mon-Sat
+        # Each period tuple: (period_number, slot_type, start_time, end_time)
+        slot_defs = [
+            (1, "Lecture", "09:00 AM", "09:55 AM"),
+            (2, "Lecture", "09:55 AM", "10:50 AM"),
+            (3, "Break",   "10:50 AM", "11:10 AM"),
+            (4, "Lecture", "11:10 AM", "12:05 PM"),
+            (5, "Lecture", "12:05 PM", "01:00 PM"),
+            (6, "Lunch",   "01:00 PM", "01:45 PM"),
+            (7, "Lecture", "01:45 PM", "02:40 PM"),
+            (8, "Lecture", "02:40 PM", "03:35 PM"),
+        ]
+
+        # Section A weekly pattern (Mon-Sat) [p1, p2, p4, p5, p7, p8]
+        base_patterns = {
+            "A": {
+                "Monday":    [("SE", "CR-501", "Lecture"), ("CN", "CR-501", "Lecture"), ("TOC", "CR-501", "Lecture"), ("RM", "CR-501", "Lecture"), ("WT", "Web-Lab-1", "Lab"), ("WT", "Web-Lab-1", "Lab")],
+                "Tuesday":   [("TOC", "CR-501", "Lecture"), ("SE", "CR-501", "Lecture"), ("PEC", "CR-501", "Lecture"), ("ES", "CR-501", "Lecture"), ("CN", "CN-Lab-2", "Lab"), ("CN", "CN-Lab-2", "Lab")],
+                "Wednesday": [("CN", "CR-501", "Lecture"), ("TOC", "CR-501", "Lecture"), ("SE", "CR-501", "Lecture"), ("RM", "CR-501", "Lecture"), ("MP", "Project-Lab", "Lab"), ("MP", "Project-Lab", "Lab")],
+                "Thursday":  [("PEC", "CR-501", "Lecture"), ("SE", "CR-501", "Lecture"), ("CN", "CR-501", "Lecture"), ("ES", "CR-501", "Lecture"), ("TOC", "CR-501", "Lecture"), ("RM", "CR-501", "Lecture")],
+                "Friday":    [("SE", "CR-501", "Lecture"), ("PEC", "CR-501", "Lecture"), ("TOC", "CR-501", "Lecture"), ("CN", "CR-501", "Lecture"), ("MP", "Project-Lab", "Lab"), ("ES", "CR-501", "Lecture")],
+                "Saturday":  [("RM", "CR-501", "Lecture"), ("PEC", "CR-501", "Lecture"), ("MC", "Seminar-Hall", "Lab"), ("MC", "Sports-Ground", "Lab"), None, None],
+            },
+            "B": {
+                "Monday":    [("CN", "CR-502", "Lecture"), ("TOC", "CR-502", "Lecture"), ("SE", "CR-502", "Lecture"), ("PEC", "CR-502", "Lecture"), ("CN", "CN-Lab-2", "Lab"), ("CN", "CN-Lab-2", "Lab")],
+                "Tuesday":   [("SE", "CR-502", "Lecture"), ("RM", "CR-502", "Lecture"), ("CN", "CR-502", "Lecture"), ("TOC", "CR-502", "Lecture"), ("WT", "Web-Lab-1", "Lab"), ("WT", "Web-Lab-1", "Lab")],
+                "Wednesday": [("TOC", "CR-502", "Lecture"), ("PEC", "CR-502", "Lecture"), ("ES", "CR-502", "Lecture"), ("SE", "CR-502", "Lecture"), ("RM", "CR-502", "Lecture"), ("CN", "CR-502", "Lecture")],
+                "Thursday":  [("SE", "CR-502", "Lecture"), ("CN", "CR-502", "Lecture"), ("TOC", "CR-502", "Lecture"), ("PEC", "CR-502", "Lecture"), ("MP", "Project-Lab", "Lab"), ("MP", "Project-Lab", "Lab")],
+                "Friday":    [("ES", "CR-502", "Lecture"), ("TOC", "CR-502", "Lecture"), ("SE", "CR-502", "Lecture"), ("RM", "CR-502", "Lecture"), ("PEC", "CR-502", "Lecture"), ("MP", "Project-Lab", "Lab")],
+                "Saturday":  [("CN", "CR-502", "Lecture"), ("ES", "CR-502", "Lecture"), ("MC", "Seminar-Hall", "Lab"), ("MC", "Sports-Ground", "Lab"), None, None],
+            },
+            "C": {
+                "Monday":    [("TOC", "CR-503", "Lecture"), ("SE", "CR-503", "Lecture"), ("RM", "CR-503", "Lecture"), ("CN", "CR-503", "Lecture"), ("MP", "Project-Lab", "Lab"), ("MP", "Project-Lab", "Lab")],
+                "Tuesday":   [("CN", "CR-503", "Lecture"), ("PEC", "CR-503", "Lecture"), ("SE", "CR-503", "Lecture"), ("ES", "CR-503", "Lecture"), ("TOC", "CR-503", "Lecture"), ("RM", "CR-503", "Lecture")],
+                "Wednesday": [("SE", "CR-503", "Lecture"), ("CN", "CR-503", "Lecture"), ("PEC", "CR-503", "Lecture"), ("TOC", "CR-503", "Lecture"), ("WT", "Web-Lab-1", "Lab"), ("WT", "Web-Lab-1", "Lab")],
+                "Thursday":  [("RM", "CR-503", "Lecture"), ("TOC", "CR-503", "Lecture"), ("ES", "CR-503", "Lecture"), ("SE", "CR-503", "Lecture"), ("CN", "CN-Lab-2", "Lab"), ("CN", "CN-Lab-2", "Lab")],
+                "Friday":    [("PEC", "CR-503", "Lecture"), ("SE", "CR-503", "Lecture"), ("CN", "CR-503", "Lecture"), ("TOC", "CR-503", "Lecture"), ("ES", "CR-503", "Lecture"), ("MP", "Project-Lab", "Lab")],
+                "Saturday":  [("SE", "CR-503", "Lecture"), ("RM", "CR-503", "Lecture"), ("MC", "Seminar-Hall", "Lab"), ("MC", "Sports-Ground", "Lab"), None, None],
+            },
+        }
+
+        for sec, days_dict in base_patterns.items():
+            for day_name, entries in days_dict.items():
+                e_idx = 0
+                for p_num, s_type, st_time, en_time in slot_defs:
+                    if s_type == "Break":
+                        db.add(Timetable(
+                            section=sec, day_of_week=day_name, period_number=p_num,
+                            slot_type="Break", start_time=st_time, end_time=en_time,
+                            subject_id=None, lecturer_name="", room_number="Morning Tea Break"
+                        ))
+                    elif s_type == "Lunch":
+                        db.add(Timetable(
+                            section=sec, day_of_week=day_name, period_number=p_num,
+                            slot_type="Lunch", start_time=st_time, end_time=en_time,
+                            subject_id=None, lecturer_name="", room_number="Lunch Recess"
+                        ))
+                    else:
+                        item = entries[e_idx] if e_idx < len(entries) else None
+                        e_idx += 1
+                        if item and sub_map.get(item[0]):
+                            key, room, actual_type = item
+                            db.add(Timetable(
+                                section=sec, day_of_week=day_name, period_number=p_num,
+                                slot_type=actual_type, start_time=st_time, end_time=en_time,
+                                subject_id=sub_map[key].id,
+                                lecturer_name=lec_name[key],
+                                room_number=room
+                            ))
+        db.commit()
+        print("Upgraded weekly timetable to Monday-Saturday period grid with breaks.")
+
+    # ----------------------------------------------------
+    # 4. SUBJECT-SPECIFIC ONLINE TESTS (ZERO QUESTION MIXING)
+    # ----------------------------------------------------
+    existing_test_subjects = {t[0] for t in db.query(OnlineTest.subject_id).all()}
+    subject_tests_catalog = [
+        (cn_sub, lec_cn, "BCS502: Computer Networks - Layers, Subnetting & Routing", "All", 20, [
+            ("Which layer of the OSI model handles logical IP addressing and packet routing?",
+             "Data Link Layer", "Network Layer", "Transport Layer", "Session Layer", "B",
+             "The Network Layer (Layer 3) manages IP addressing, subnetting, and end-to-end packet routing."),
+            ("What is the default subnet mask for a /26 CIDR IPv4 network?",
+             "255.255.255.128", "255.255.255.192", "255.255.255.224", "255.255.255.240", "B",
+             "/26 uses 26 network bits: 255.255.255.(128+64) = 255.255.255.192 with 62 usable hosts."),
+            ("Which routing protocol executes Dijkstra's Shortest Path First (SPF) algorithm?",
+             "RIP v2", "BGP", "OSPF", "ARP", "C",
+             "OSPF (Open Shortest Path First) is a Link-State routing protocol using Dijkstra's SPF algorithm."),
+            ("During TCP Slow Start, how does the congestion window (cwnd) grow each RTT before hitting ssthresh?",
+             "Linearly by 1 MSS", "Exponentially (doubles per RTT)", "Remains constant", "Halves every ack", "B",
+             "TCP Slow Start increases cwnd by 1 MSS per ACK, effectively doubling cwnd every Round-Trip Time."),
+            ("Which protocol resolves a known IPv4 address to its corresponding MAC hardware address on a LAN?",
+             "DNS", "DHCP", "ARP", "ICMP", "C",
+             "Address Resolution Protocol (ARP) maps Layer 3 IPv4 addresses to Layer 2 Ethernet MAC addresses."),
+        ]),
+        (wt_sub, lec_primary, "BCSL504: Web Technology Lab - HTML5, CSS3 & HTTP APIs", "All", 15, [
+            ("Which HTML5 semantic tag specifically represents self-contained syndicateable content like a blog post?",
+             "<section>", "<article>", "<aside>", "<div>", "B",
+             "<article> denotes independent, self-contained content reusable outside its surrounding page."),
+            ("In CSS Flexbox, which property aligns flex items along the cross axis?",
+             "justify-content", "align-items", "flex-direction", "order", "B",
+             "align-items controls cross-axis alignment whereas justify-content controls main-axis alignment."),
+            ("Which HTTP status code indicates that a new resource has been successfully created on the server?",
+             "200 OK", "201 Created", "204 No Content", "304 Not Modified", "B",
+             "201 Created confirms that the request succeeded and created one or more new resources."),
+            ("In React, which hook lets you synchronize a component with an external API or side effect after render?",
+             "useState", "useEffect", "useMemo", "useRef", "B",
+             "useEffect schedules side effects (API fetches, subscriptions, timers) after React commits DOM updates."),
+            ("Which HTTP method is idempotent and typically used to replace an existing resource completely?",
+             "POST", "PUT", "CONNECT", "PATCH", "B",
+             "PUT replaces the target resource with the request payload and repeated identical PUT requests yield the same state."),
+        ]),
+        (rm_sub, lec_rm, "BRMK557: Research Methodology & IPR - Ethics & Patents", "All", 20, [
+            ("Which type of intellectual property protects an original technical invention providing a new solution?",
+             "Copyright", "Trademark", "Patent", "Trade Secret", "C",
+             "Patents grant exclusive rights for novel, non-obvious, industrially applicable technical inventions."),
+            ("What is the primary purpose of conducting a systematic literature review before research formulation?",
+             "To copy past experimental tables", "To identify research gaps and avoid duplicating solved work", "To finalize journal formatting", "To bypass hypothesis testing", "B",
+             "Literature surveys reveal the current state of knowledge, open gaps, and valid methodologies."),
+            ("Which statistical error occurs when a researcher falsely rejects a true null hypothesis (H0)?",
+             "Type I Error (False Positive)", "Type II Error (False Negative)", "Sampling Bias", "Standard Deviation Error", "A",
+             "Type I error (alpha) is rejecting H0 when H0 is actually true."),
+            ("In engineering research, copying another author's ideas or prose without proper citation constitutes:",
+             "Peer Review", "Plagiarism", "Patent Infringement", "Meta-Analysis", "B",
+             "Plagiarism is the uncredited representation of another person's words, data, or ideas as one's own."),
+            ("Under standard Patent Law, how long does patent protection generally last from the filing date?",
+             "5 years", "10 years", "20 years", "Lifetime + 60 years", "C",
+             "Standard utility/invention patents generally have a 20-year term from the filing date subject to renewal fees."),
+        ]),
+    ]
+
+    added_tests = 0
+    for subj_obj, lec_obj, title, sec, dur, q_list in subject_tests_catalog:
+        if subj_obj and subj_obj.id not in existing_test_subjects:
+            t = OnlineTest(
+                title=title,
+                subject_id=subj_obj.id,
+                section=sec,
+                created_by=lec_obj.id if lec_obj else None,
+                duration_minutes=dur,
+                total_marks=float(len(q_list) * 2),
+                passing_marks=float(len(q_list)),
+                is_active=True,
+                created_at=datetime.utcnow() - timedelta(days=1)
+            )
+            db.add(t)
+            db.flush()
+            for q_text, oa, ob, oc, od, ans, exp in q_list:
+                db.add(TestQuestion(
+                    test_id=t.id,
+                    question_text=q_text,
+                    option_a=oa, option_b=ob, option_c=oc, option_d=od,
+                    correct_option=ans, explanation=exp, marks=2.0
+                ))
+            added_tests += 1
+
+    # Also add a dedicated BCS501 Module 1-3 Quiz if only Quiz 1 exists for BCS501
+    if se_sub:
+        se_tests_count = db.query(OnlineTest).filter(OnlineTest.subject_id == se_sub.id).count()
+        if se_tests_count < 2:
+            t_bcs501_m2 = OnlineTest(
+                title="BCS501: Module 1-3 Software Process, Requirements & Agile Quiz",
+                subject_id=se_sub.id,
+                section="All",
+                created_by=lec_primary.id if lec_primary else None,
+                duration_minutes=20,
+                total_marks=10.0,
+                passing_marks=6.0,
+                is_active=True,
+                created_at=datetime.utcnow() - timedelta(hours=18)
+            )
+            db.add(t_bcs501_m2)
+            db.flush()
+            m2_qs = [
+                ("Which process model combines iterative prototyping with controlled sequential risk analysis in loops?",
+                 "Waterfall Model", "Spiral Model", "V-Model", "Code-and-Fix", "B",
+                 "Boehm's Spiral Model explicitly executes risk analysis in every iterative quadrant."),
+                ("In Requirements Engineering, which document serves as the formal contract between client and developers?",
+                 "User Manual", "Software Requirements Specification (SRS)", "Sprint Retrospective", "Class Diagram", "B",
+                 "The SRS captures complete functional, non-functional, and interface requirements."),
+                ("In Extreme Programming (XP), which practice enforces writing automated tests before production code?",
+                 "Pair Programming", "Test-Driven Development (TDD)", "Waterfall Sign-off", "Configuration Audit", "B",
+                 "TDD follows Red-Green-Refactor: write a failing unit test first, then minimal code to pass."),
+                ("In UML Use Case Modeling, which relationship indicates one use case always invokes another mandatory behavior?",
+                 "<<extend>>", "<<include>>", "<<generalize>>", "<<realize>>", "B",
+                 "<<include>> signifies mandatory shared sub-behavior always executed by the base use case."),
+                ("According to Agile Manifesto principles, which is valued MORE over comprehensive documentation?",
+                 "Strict Contract Negotiation", "Working Software", "Rigid Plan Adherence", "Large Committees", "B",
+                 "Agile values 'Working software over comprehensive documentation' while recognizing documentation's value."),
+            ]
+            for q_text, oa, ob, oc, od, ans, exp in m2_qs:
+                db.add(TestQuestion(
+                    test_id=t_bcs501_m2.id,
+                    question_text=q_text,
+                    option_a=oa, option_b=ob, option_c=oc, option_d=od,
+                    correct_option=ans, explanation=exp, marks=2.0
+                ))
+            added_tests += 1
+
+    if added_tests > 0:
+        db.commit()
+        print(f"Seeded {added_tests} strictly subject-specific Online Tests.")
+
+    # ----------------------------------------------------
+    # 5. SEED SUBJECT-WISE ATTENDANCE RECORDS
+    # ----------------------------------------------------
+    if db.query(AttendanceRecord).count() == 0:
+        att_subjects = [
+            (se_sub, lec_primary),
+            (cn_sub, lec_cn),
+            (toc_sub, lec_toc),
+            (wt_sub, lec_primary),
+            (rm_sub, lec_rm),
+            (es_sub, lec_es),
+        ]
+        att_subjects = [(s, l) for s, l in att_subjects if s is not None]
+        all_students = db.query(Student).order_by(Student.id).all()
+        if att_subjects and all_students:
+            today = date.today()
+            # Generate 4 recent instructional dates (skip Sundays)
+            session_dates = []
+            cursor = today - timedelta(days=1)
+            while len(session_dates) < 4:
+                if cursor.weekday() != 6:  # not Sunday
+                    session_dates.append(cursor)
+                cursor -= timedelta(days=1)
+
+            rng = random.Random(202612)
+            records_to_insert = []
+            for st in all_students:
+                target_prob = max(0.45, min(0.99, (st.attendance or 85.0) / 100.0))
+                attended = 0
+                total_cls = 0
+                for sub_idx, (sub_obj, lec_obj) in enumerate(att_subjects):
+                    for d_idx, dt in enumerate(session_dates):
+                        r = rng.random()
+                        if r < target_prob:
+                            status_val = "On Duty" if rng.random() < 0.04 else "Present"
+                            attended += 1
+                        else:
+                            status_val = "Absent"
+                        total_cls += 1
+                        records_to_insert.append(AttendanceRecord(
+                            student_id=st.id,
+                            subject_id=sub_obj.id,
+                            lecturer_id=lec_obj.id if lec_obj else None,
+                            section=st.section,
+                            attendance_date=dt,
+                            session_label=f"Period {(sub_idx % 6) + 1}",
+                            status=status_val,
+                            remarks="NSS/Hackathon Duty" if status_val == "On Duty" else None
+                        ))
+                if total_cls > 0:
+                    st.attendance = round((attended / total_cls) * 100.0, 1)
+
+            chunk_size = 600
+            for i in range(0, len(records_to_insert), chunk_size):
+                db.add_all(records_to_insert[i:i + chunk_size])
+                db.flush()
+            db.commit()
+            print(f"Seeded {len(records_to_insert)} subject-wise AttendanceRecord entries.")
+

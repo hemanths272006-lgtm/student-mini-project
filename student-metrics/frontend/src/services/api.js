@@ -18,6 +18,22 @@ const resolveApiBase = () => {
 };
 
 const API_BASE = resolveApiBase();
+const BACKEND_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
+
+export const resolveFileUrl = (url) => {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
+    return url;
+  }
+  const normalized = url.startsWith('/') ? url : `/${url}`;
+  return `${BACKEND_ORIGIN}${normalized}`;
+};
+
+export const getMaterialFileUrl = (materialId, download = false) =>
+  `${API_BASE}/materials/${materialId}/file${download ? '?download=true' : ''}`;
+
+export const getPaperFileUrl = (paperId, download = false) =>
+  `${API_BASE}/papers/${paperId}/file${download ? '?download=true' : ''}`;
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -102,10 +118,10 @@ export const AuthService = {
 // 2. FILE UPLOAD SERVICE
 // ====================================================
 export const UploadService = {
-  uploadFile: async (file) => {
+  uploadFile: async (file, folder = 'general') => {
     const formData = new FormData();
     formData.append('file', file);
-    const res = await api.post('/upload', formData, {
+    const res = await api.post(`/upload?folder=${encodeURIComponent(folder)}`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     return res.data; // { url: "/uploads/...", filename: "..." }
@@ -123,6 +139,11 @@ export const AdminService = {
 
   getLecturers: async () => {
     const res = await api.get('/admin/lecturers');
+    return res.data;
+  },
+
+  getLecturerDetail: async (id) => {
+    const res = await api.get(`/admin/lecturers/${id}`);
     return res.data;
   },
 
@@ -171,8 +192,43 @@ export const AdminService = {
     return res.data;
   },
 
+  updateMaterial: async (id, data) => {
+    const res = await api.put(`/admin/materials/${id}`, data);
+    return res.data;
+  },
+
   deleteMaterial: async (id) => {
     const res = await api.delete(`/admin/materials/${id}`);
+    return res.data;
+  },
+
+  getTimetable: async (params = {}) => {
+    const res = await api.get('/admin/timetable', { params });
+    return res.data;
+  },
+
+  createTimetableSlot: async (data) => {
+    const res = await api.post('/admin/timetable', data);
+    return res.data;
+  },
+
+  updateTimetableSlot: async (id, data) => {
+    const res = await api.put(`/admin/timetable/${id}`, data);
+    return res.data;
+  },
+
+  deleteTimetableSlot: async (id) => {
+    const res = await api.delete(`/admin/timetable/${id}`);
+    return res.data;
+  },
+
+  getAttendance: async (params = {}) => {
+    const res = await api.get('/admin/attendance', { params });
+    return res.data;
+  },
+
+  markAttendance: async (data) => {
+    const res = await api.post('/admin/attendance', data);
     return res.data;
   },
 };
@@ -203,7 +259,7 @@ export const LecturerService = {
   },
 
   saveMarks: async (data) => {
-    const res = await api.post('/lecturer/marks', data);
+    const res = await api.post('/lecturer/marks', null, { params: data });
     return res.data;
   },
 
@@ -237,6 +293,16 @@ export const LecturerService = {
     return res.data;
   },
 
+  updateMaterial: async (id, data) => {
+    const res = await api.put(`/lecturer/materials/${id}`, data);
+    return res.data;
+  },
+
+  deleteMaterial: async (id) => {
+    const res = await api.delete(`/lecturer/materials/${id}`);
+    return res.data;
+  },
+
   getTests: async () => {
     const res = await api.get('/lecturer/tests');
     return res.data;
@@ -244,6 +310,31 @@ export const LecturerService = {
 
   createTest: async (data) => {
     const res = await api.post('/lecturer/tests', data);
+    return res.data;
+  },
+
+  deleteTest: async (id) => {
+    const res = await api.delete(`/lecturer/tests/${id}`);
+    return res.data;
+  },
+
+  getTimetable: async () => {
+    const res = await api.get('/lecturer/timetable');
+    return res.data;
+  },
+
+  getAttendanceRoster: async (params = {}) => {
+    const res = await api.get('/lecturer/attendance/roster', { params });
+    return res.data;
+  },
+
+  markAttendance: async (data) => {
+    const res = await api.post('/lecturer/attendance', data);
+    return res.data;
+  },
+
+  getAttendance: async (params = {}) => {
+    const res = await api.get('/lecturer/attendance', { params });
     return res.data;
   },
 };
@@ -257,8 +348,13 @@ export const StudentPortalService = {
     return res.data;
   },
 
-  getTests: async () => {
-    const res = await api.get('/student/tests');
+  getTests: async (params = {}) => {
+    const res = await api.get('/student/tests', { params });
+    return res.data;
+  },
+
+  getTestHistory: async (params = {}) => {
+    const res = await api.get('/student/tests/history', { params });
     return res.data;
   },
 
@@ -287,6 +383,11 @@ export const StudentPortalService = {
     return res.data;
   },
 
+  resubmitProof: async (proofId, data) => {
+    const res = await api.put(`/student/proofs/${proofId}`, data);
+    return res.data;
+  },
+
   getMaterials: async (params = {}) => {
     const res = await api.get('/student/materials', { params });
     return res.data;
@@ -299,6 +400,11 @@ export const StudentPortalService = {
 
   getTimetable: async () => {
     const res = await api.get('/student/timetable');
+    return res.data;
+  },
+
+  getAttendance: async (params = {}) => {
+    const res = await api.get('/student/attendance', { params });
     return res.data;
   },
 

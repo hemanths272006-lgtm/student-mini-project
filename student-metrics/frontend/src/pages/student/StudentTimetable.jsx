@@ -1,96 +1,77 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { CalendarDays, Clock, BookOpen } from 'lucide-react';
 import { StudentPortalService } from '../../services/api';
-import {
-  CalendarDays,
-  Clock,
-  User,
-  MapPin
-} from 'lucide-react';
+import TimetableGrid from '../../components/TimetableGrid';
 
 export const StudentTimetable = () => {
-  const [timetableData, setTimetableData] = useState(null);
+  const [data, setData] = useState({ section: 'A', entries: [] });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    loadTimetable();
+    const load = async () => {
+      try {
+        const res = await StudentPortalService.getTimetable();
+        setData(res);
+      } catch (err) {
+        console.error(err);
+        setError('Unable to load class timetable.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
   }, []);
 
-  const loadTimetable = async () => {
-    try {
-      setLoading(true);
-      const res = await StudentPortalService.getTimetable();
-      setTimetableData(res);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-  if (loading || !timetableData) {
+  if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
-  const entries = timetableData.entries || [];
+  const totalClasses = data.entries.filter(
+    (e) => e.slot_type !== 'Break' && e.slot_type !== 'Lunch'
+  ).length;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">Weekly Academic Timetable</h2>
-        <p className="text-sm text-slate-500">
-          Official lecture, tutorial, and lab schedules for Section {timetableData.section}.
-        </p>
+      {/* Header Banner */}
+      <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
+            <CalendarDays className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">
+              Section {data.section} — Weekly Class Timetable
+            </h1>
+            <p className="text-sm text-slate-500">
+              VTU V Semester B.E. CSE • Monday to Saturday Period Schedule
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="px-3.5 py-2 rounded-xl bg-pink-50 border border-pink-200 text-xs font-bold text-rose-700 flex items-center gap-1.5">
+            <Clock className="w-4 h-4 text-pink-500" />
+            <span>09:00 AM – 03:35 PM</span>
+          </div>
+          <div className="px-3.5 py-2 rounded-xl bg-white border border-pink-200 text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <BookOpen className="w-4 h-4 text-pink-500" />
+            <span>{totalClasses} Weekly Sessions</span>
+          </div>
+        </div>
       </div>
 
-      {/* Daily Columns */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        {days.map((day) => {
-          const dayEntries = entries.filter((e) => e.day_of_week === day);
-          return (
-            <div key={day} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col">
-              <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="font-bold text-sm text-slate-900">{day}</h3>
-                <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">
-                  {dayEntries.length} Periods
-                </span>
-              </div>
+      {error && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
 
-              <div className="mt-3 space-y-3 flex-1">
-                {dayEntries.length === 0 ? (
-                  <p className="text-xs text-slate-400 italic py-6 text-center">No classes scheduled</p>
-                ) : (
-                  dayEntries.map((period) => (
-                    <div
-                      key={period.id}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 transition-all"
-                    >
-                      <div className="flex items-center gap-1.5 text-[11px] font-mono text-indigo-700 font-bold mb-1">
-                        <Clock className="w-3 h-3" />
-                        <span>{period.start_time} - {period.end_time}</span>
-                      </div>
-                      <h4 className="font-bold text-slate-900 text-xs">{period.subject_name}</h4>
-                      <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-1">
-                        <User className="w-3 h-3" /> {period.lecturer_name}
-                      </p>
-                      <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-white border border-slate-200 text-slate-600 mt-2">
-                        {period.room_number}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <TimetableGrid entries={data.entries} />
     </div>
   );
 };
-

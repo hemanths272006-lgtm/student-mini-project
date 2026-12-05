@@ -1,0 +1,46 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 743 >> stream
+BT
+/F1 16 Tf
+50 760 Td
+(BCSL504 Web Technology Lab - Practical Manual) Tj
+/F1 11 Tf
+0 -28 Td
+(VTU V Semester B.E. CSE \(2022 Scheme\) - Web Technology Lab \(BCSL504\)) Tj
+0 -18 Td
+(Lab Programs Overview:) Tj
+0 -18 Td
+(Experiment 1: Semantic HTML5 & Responsive Portfolio Layout) Tj
+0 -18 Td
+(Experiment 2: CSS3 Flexbox, Grid & Media Queries Timetable Design) Tj
+0 -18 Td
+(Experiment 3: JavaScript DOM Manipulation & Form Validation) Tj
+0 -18 Td
+(Experiment 4: Asynchronous Fetch API & REST JSON Integration) Tj
+0 -18 Td
+(Experiment 5: React Component Architecture & State Hooks) Tj
+0 -18 Td
+(Experiment 6: Backend Database CRUD & Server Validation) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(Prepared by Dept. of CSE Faculty - Dr. Vikram Hegde) Tj
+0 -18 Td
+ET
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001035 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+1105
+%%EOF

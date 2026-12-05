@@ -22,9 +22,13 @@ dist-ssr/
 .env.local
 .env.*.local
 
-# Uploaded media & documents
+# Uploaded media & documents (preserve committed VTU materials & papers)
 uploads/*
 student-metrics/backend/uploads/*
+!student-metrics/backend/uploads/materials/
+!student-metrics/backend/uploads/materials/**
+!student-metrics/backend/uploads/papers/
+!student-metrics/backend/uploads/papers/**
 !**/uploads/.gitkeep
 
 # Exclude report/presentation files

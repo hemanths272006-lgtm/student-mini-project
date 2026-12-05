@@ -9,6 +9,7 @@ import {
   User,
   GraduationCap
 } from 'lucide-react';
+import CustomSelect from '../../components/CustomSelect';
 
 export const AdminDoubts = () => {
   const [doubts, setDoubts] = useState([]);
@@ -81,28 +82,34 @@ export const AdminDoubts = () => {
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-3">
-          <select
-            value={filterSection}
-            onChange={(e) => setFilterSection(e.target.value)}
-            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:outline-none"
-          >
-            <option value="">All Sections</option>
-            <option value="A">Section A</option>
-            <option value="B">Section B</option>
-            <option value="C">Section C</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-40">
+            <CustomSelect
+              size="sm"
+              value={filterSection}
+              onChange={setFilterSection}
+              options={[
+                { value: '', label: 'All Sections' },
+                { value: 'A', label: 'Section A' },
+                { value: 'B', label: 'Section B' },
+                { value: 'C', label: 'Section C' },
+              ]}
+            />
+          </div>
 
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:outline-none"
-          >
-            <option value="">All Statuses</option>
-            <option value="Pending">Pending</option>
-            <option value="Answered">Answered</option>
-            <option value="Resolved">Resolved</option>
-          </select>
+          <div className="w-44">
+            <CustomSelect
+              size="sm"
+              value={filterStatus}
+              onChange={setFilterStatus}
+              options={[
+                { value: '', label: 'All Statuses' },
+                { value: 'Pending', label: 'Pending' },
+                { value: 'Answered', label: 'Answered' },
+                { value: 'Resolved', label: 'Resolved' },
+              ]}
+            />
+          </div>
         </div>
       </div>
 

@@ -18,6 +18,7 @@ import { CategoryBadge, TrendBadge } from '../components/Badge';
 import StudentModal from '../components/StudentModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
 import CSVImportModal from '../components/CSVImportModal';
+import CustomSelect from '../components/CustomSelect';
 import { StudentService } from '../services/api';
 
 export default function Students() {
@@ -195,50 +196,53 @@ export default function Students() {
 
           {/* Section Filter */}
           <div className="md:col-span-2">
-            <select
+            <CustomSelect
+              size="sm"
               value={selectedSection}
-              onChange={(e) => setSelectedSection(e.target.value)}
-              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium"
-            >
-              <option value="All">All Sections (A, B, C)</option>
-              <option value="A">Section A (60 Students)</option>
-              <option value="B">Section B (60 Students)</option>
-              <option value="C">Section C (60 Students)</option>
-            </select>
+              onChange={setSelectedSection}
+              options={[
+                { value: 'All', label: 'All Sections (A, B, C)' },
+                { value: 'A', label: 'Section A' },
+                { value: 'B', label: 'Section B' },
+                { value: 'C', label: 'Section C' },
+              ]}
+            />
           </div>
 
           {/* Category Filter */}
           <div className="md:col-span-3">
-            <select
+            <CustomSelect
+              size="sm"
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium"
-            >
-              <option value="All">All Learner Categories</option>
-              <option value="Fast Learner">Fast Learners (≥ 75%)</option>
-              <option value="Average Learner">Average Learners (50 - 74%)</option>
-              <option value="Slow Learner">Slow Learners (&lt; 50%)</option>
-            </select>
+              onChange={setSelectedCategory}
+              options={[
+                { value: 'All', label: 'All Learner Categories' },
+                { value: 'Fast Learner', label: 'Fast Learners (≥ 75%)' },
+                { value: 'Average Learner', label: 'Average Learners (50 - 74%)' },
+                { value: 'Slow Learner', label: 'Slow Learners (< 50%)' },
+              ]}
+            />
           </div>
 
           {/* Sort By */}
           <div className="md:col-span-2">
-            <select
+            <CustomSelect
+              size="sm"
               value={`${sortBy}-${sortOrder}`}
-              onChange={(e) => {
-                const [sb, so] = e.target.value.split('-');
+              onChange={(val) => {
+                const [sb, so] = val.split('-');
                 setSortBy(sb);
                 setSortOrder(so);
               }}
-              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium"
-            >
-              <option value="usn-asc">USN (Ascending)</option>
-              <option value="usn-desc">USN (Descending)</option>
-              <option value="overall_average-desc">Marks: High to Low</option>
-              <option value="overall_average-asc">Marks: Low to High</option>
-              <option value="name-asc">Name: A to Z</option>
-              <option value="attendance-desc">Attendance: High to Low</option>
-            </select>
+              options={[
+                { value: 'usn-asc', label: 'USN (Ascending)' },
+                { value: 'usn-desc', label: 'USN (Descending)' },
+                { value: 'overall_average-desc', label: 'Marks: High to Low' },
+                { value: 'overall_average-asc', label: 'Marks: Low to High' },
+                { value: 'name-asc', label: 'Name: A to Z' },
+                { value: 'attendance-desc', label: 'Attendance: High to Low' },
+              ]}
+            />
           </div>
         </div>
       </div>

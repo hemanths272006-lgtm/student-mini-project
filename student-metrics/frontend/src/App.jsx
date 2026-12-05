@@ -21,6 +21,8 @@ import { AdminLecturers } from './pages/admin/AdminLecturers';
 import { AdminSections } from './pages/admin/AdminSections';
 import { AdminDoubts } from './pages/admin/AdminDoubts';
 import { AdminMaterials } from './pages/admin/AdminMaterials';
+import { AdminTimetable } from './pages/admin/AdminTimetable';
+import { AdminAttendance } from './pages/admin/AdminAttendance';
 import Students from './pages/Students';
 import Analytics from './pages/Analytics';
 import Settings from './pages/Settings';
@@ -33,6 +35,8 @@ import { LecturerProofs } from './pages/lecturer/LecturerProofs';
 import { LecturerDoubts } from './pages/lecturer/LecturerDoubts';
 import { LecturerMaterials } from './pages/lecturer/LecturerMaterials';
 import { LecturerTests } from './pages/lecturer/LecturerTests';
+import { LecturerTimetable } from './pages/lecturer/LecturerTimetable';
+import { LecturerAttendance } from './pages/lecturer/LecturerAttendance';
 
 // Student Pages
 import { StudentDashboard } from './pages/student/StudentDashboard';
@@ -41,6 +45,7 @@ import { StudentStudyProofs } from './pages/student/StudentStudyProofs';
 import { StudentMaterials } from './pages/student/StudentMaterials';
 import { StudentQuestionPapers } from './pages/student/StudentQuestionPapers';
 import { StudentTimetable } from './pages/student/StudentTimetable';
+import { StudentAttendance } from './pages/student/StudentAttendance';
 import { StudentDoubts } from './pages/student/StudentDoubts';
 import { StudentReportCard } from './pages/student/StudentReportCard';
 
@@ -122,6 +127,8 @@ export default function App() {
             <Route path="sections" element={<AdminSections />} />
             <Route path="doubts" element={<AdminDoubts />} />
             <Route path="materials" element={<AdminMaterials />} />
+            <Route path="timetable" element={<AdminTimetable />} />
+            <Route path="attendance" element={<AdminAttendance />} />
             <Route path="analytics" element={<Analytics />} />
             <Route path="settings" element={<Settings />} />
           </Route>
@@ -142,6 +149,8 @@ export default function App() {
             <Route path="doubts" element={<LecturerDoubts />} />
             <Route path="materials" element={<LecturerMaterials />} />
             <Route path="tests" element={<LecturerTests />} />
+            <Route path="timetable" element={<LecturerTimetable />} />
+            <Route path="attendance" element={<LecturerAttendance />} />
           </Route>
 
           {/* 3. STUDENT PORTAL ROUTES */}
@@ -159,6 +168,7 @@ export default function App() {
             <Route path="materials" element={<StudentMaterials />} />
             <Route path="question-papers" element={<StudentQuestionPapers />} />
             <Route path="timetable" element={<StudentTimetable />} />
+            <Route path="attendance" element={<StudentAttendance />} />
             <Route path="doubts" element={<StudentDoubts />} />
             <Route path="report-card" element={<StudentReportCard />} />
           </Route>

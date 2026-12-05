@@ -1,23 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
-  LayoutDashboard,
-  Users,
-  GraduationCap,
-  Layers,
-  HelpCircle,
-  FolderOpen,
-  BarChart3,
-  Settings,
-  LogOut,
-  ShieldCheck,
-  School
+  LayoutDashboard, Users, GraduationCap, Layers, HelpCircle, FolderOpen,
+  BarChart3, Settings, LogOut, ShieldCheck, School, CalendarDays, UserCheck, Menu, X
 } from 'lucide-react';
+import ProfileDropdown from './ProfileDropdown';
 
 export const AdminLayout = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -29,32 +22,52 @@ export const AdminLayout = () => {
     { to: '/admin/students', label: 'Student Management', icon: Users },
     { to: '/admin/lecturers', label: 'Lecturer Verification', icon: GraduationCap },
     { to: '/admin/sections', label: 'Section Management', icon: Layers },
+    { to: '/admin/attendance', label: 'Attendance Overview', icon: UserCheck },
+    { to: '/admin/timetable', label: 'Weekly Timetable', icon: CalendarDays },
+    { to: '/admin/materials', label: 'Study Materials', icon: FolderOpen },
     { to: '/admin/doubts', label: 'Doubt Moderation', icon: HelpCircle },
-    { to: '/admin/materials', label: 'Academic Materials', icon: FolderOpen },
     { to: '/admin/analytics', label: 'Analytics & Trends', icon: BarChart3 },
     { to: '/admin/settings', label: 'Settings & Database', icon: Settings },
   ];
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-white via-pink-50 to-pink-100 overflow-hidden font-sans">
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 z-30 lg:hidden backdrop-blur-xs"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       {/* White & Gradient Pink Sidebar */}
-      <aside className="w-64 bg-gradient-to-b from-white via-white to-pink-50/95 text-slate-800 border-r border-pink-100 flex flex-col justify-between shrink-0 shadow-lg shadow-pink-500/5 z-20">
-        <div>
-          {/* Brand header */}
-          <div className="p-5 border-b border-pink-100 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/25">
-              <School className="w-5 h-5" />
+      <aside
+        className={`fixed inset-y-0 left-0 lg:static w-64 bg-gradient-to-b from-white via-white to-pink-50/95 text-slate-800 border-r border-pink-100 flex flex-col justify-between shrink-0 shadow-lg shadow-pink-500/5 z-40 transition-transform duration-200 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        <div className="flex flex-col min-h-0 flex-1">
+          <div className="p-5 border-b border-pink-100 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/25">
+                <School className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="font-bold text-sm tracking-wide text-slate-900">Student Analysis</h2>
+                <span className="text-[10px] font-semibold tracking-wider uppercase text-rose-600 bg-pink-50 px-2 py-0.5 rounded border border-pink-200">
+                  Admin Portal
+                </span>
+              </div>
             </div>
-            <div>
-              <h2 className="font-bold text-sm tracking-wide text-slate-900">Student Analysis</h2>
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-rose-600 bg-pink-50 px-2 py-0.5 rounded border border-pink-200">
-                Admin Portal
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              className="lg:hidden p-1 rounded-lg text-slate-400 hover:text-rose-600"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="p-3 space-y-1">
+          <nav className="p-3 space-y-1 overflow-y-auto flex-1">
             {navLinks.map((item) => {
               const Icon = item.icon;
               return (
@@ -62,6 +75,7 @@ export const AdminLayout = () => {
                   key={item.to}
                   to={item.to}
                   end={item.end}
+                  onClick={() => setSidebarOpen(false)}
                   className={({ isActive }) =>
                     `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
                       isActive
@@ -70,15 +84,14 @@ export const AdminLayout = () => {
                     }`
                   }
                 >
-                  <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
                 </NavLink>
               );
             })}
           </nav>
         </div>
 
-        {/* User Card & Logout */}
         <div className="p-4 border-t border-pink-100 bg-white/60">
           <div className="flex items-center gap-3 mb-3">
             <img
@@ -106,26 +119,44 @@ export const AdminLayout = () => {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top Navbar */}
-        <header className="h-16 bg-white/85 backdrop-blur-md border-b border-pink-100 flex items-center justify-between px-8 shadow-sm shrink-0">
-          <div>
-            <h1 className="text-base font-semibold text-slate-800">Autonomous Institute of Engineering & Technology</h1>
-            <p className="text-xs text-slate-500">Autonomous College Academic Management System</p>
+        <header className="h-16 bg-white/85 backdrop-blur-md border-b border-pink-100 flex items-center justify-between px-4 sm:px-8 shadow-sm shrink-0">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-pink-50 hover:text-rose-600"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="text-sm sm:text-base font-semibold text-slate-800">
+                Autonomous Institute of Engineering & Technology
+              </h1>
+              <p className="text-xs text-slate-500 hidden sm:block">
+                Primary Administrator Academic Control Center
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 px-3 py-1 bg-pink-50 border border-pink-200 rounded-full text-xs font-medium text-rose-700">
-              <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse"></span>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-2 px-3 py-1 bg-pink-50 border border-pink-200 rounded-full text-xs font-medium text-rose-700">
+              <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse" />
               Admin Session Active
             </div>
+            <ProfileDropdown
+              user={user}
+              roleLabel="Primary Admin"
+              onLogout={handleLogout}
+              homePath="/admin"
+              settingsPath="/admin/settings"
+            />
           </div>
         </header>
 
-        {/* Scrollable Page Body */}
-        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-gradient-to-br from-white via-pink-50/85 to-rose-100/90">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-gradient-to-br from-white via-pink-50/85 to-rose-100/90">
           <Outlet />
         </main>
       </div>
     </div>
   );
 };
-

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, date, timedelta
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -9,17 +9,19 @@ from cache import cache
 from models import (
     User, Lecturer, SubjectAssignment, Student, Subject, Assessment, Mark,
     StudyProof, Doubt, DoubtReply, StudyMaterial, OnlineTest, TestQuestion,
-    StudentTestAttempt, ActivityLog
+    StudentTestAttempt, Timetable, AttendanceRecord, Notification, ActivityLog
 )
 from schemas import (
     StudyProofVerifyRequest, DoubtReplyRequest, StudyMaterialCreateRequest,
-    TestCreateRequest, MarkItem
+    StudyMaterialUpdateRequest, TestCreateRequest, TestUpdateRequest, MarkItem,
+    AttendanceBatchMarkRequest
 )
 from auth import require_roles, get_current_user
 from analysis import (
     classify_learner, calculate_learning_trend, compute_student_metrics,
     batch_compute_students_metrics
 )
+from material_utils import get_file_metadata
 
 router = APIRouter(
     prefix="/api/lecturer",
@@ -324,6 +326,16 @@ def enter_student_marks(
     if not sub or not ass or not stu:
         raise HTTPException(status_code=404, detail="Student, Subject, or Assessment not found.")
 
+    if current_user.role != "admin":
+        lec = get_lecturer_profile(current_user, db)
+        allowed = db.query(SubjectAssignment).filter(
+            SubjectAssignment.lecturer_id == lec.id,
+            SubjectAssignment.subject_id == sub.id,
+            SubjectAssignment.section == stu.section
+        ).first()
+        if not allowed:
+            raise HTTPException(status_code=403, detail="You are not assigned to enter marks for this subject/section.")
+
     mark = (
         db.query(Mark)
         .filter(Mark.student_id == stu.id, Mark.subject_id == sub.id, Mark.assessment_id == ass.id)
@@ -335,12 +347,14 @@ def enter_student_marks(
         db.add(Mark(student_id=stu.id, subject_id=sub.id, assessment_id=ass.id, score=score))
 
     db.add(ActivityLog(
+        user_id=current_user.id,
         user_name=current_user.name,
         action="Updated Marks",
         details=f"Updated {subject} ({test}) for {stu.name} ({stu.usn}) to {score}%."
     ))
 
     db.commit()
+    cache.clear()
     return {"message": "Mark updated successfully.", "score": score}
 
 # ----------------------------------------------------
@@ -357,6 +371,9 @@ def get_study_proofs(
     assigned_subject_ids = list(set(a.subject_id for a in assignments))
     assigned_sections = list(set(a.section for a in assignments))
 
+    if not assigned_subject_ids or not assigned_sections:
+        return []
+
     query = (
         db.query(StudyProof)
         .join(Student, StudyProof.student_id == Student.id)
@@ -366,7 +383,12 @@ def get_study_proofs(
         )
     )
     if status_filter and status_filter != "All":
-        query = query.filter(StudyProof.status == status_filter)
+        if status_filter in ["Rejected", "Resubmission Required"]:
+            query = query.filter(StudyProof.status.in_(["Rejected", "Resubmission Required"]))
+        elif status_filter in ["Approved", "Verified"]:
+            query = query.filter(StudyProof.status.in_(["Approved", "Verified"]))
+        else:
+            query = query.filter(StudyProof.status == status_filter)
 
     proofs = query.order_by(StudyProof.created_at.desc()).all()
     return [
@@ -376,7 +398,9 @@ def get_study_proofs(
             "student_name": p.student.name if p.student else "Student",
             "usn": p.student.usn if p.student else "",
             "section": p.student.section if p.student else "",
+            "subject_id": p.subject_id,
             "subject_name": p.subject.name if p.subject else "",
+            "subject_code": p.subject.code if p.subject else "",
             "title": p.title,
             "description": p.description,
             "file_url": p.file_url,
@@ -384,7 +408,9 @@ def get_study_proofs(
             "study_duration_minutes": p.study_duration_minutes,
             "status": p.status,
             "feedback": p.feedback,
-            "submitted_at": p.created_at.strftime("%b %d, %Y %H:%M")
+            "verified_by_name": p.verifier.user.name if (p.verifier and p.verifier.user) else None,
+            "submitted_at": p.created_at.strftime("%b %d, %Y %H:%M"),
+            "updated_at": p.updated_at.strftime("%b %d, %Y %H:%M") if p.updated_at else p.created_at.strftime("%b %d, %Y %H:%M")
         }
         for p in proofs
     ]
@@ -402,21 +428,56 @@ def verify_study_proof(
     if not proof:
         raise HTTPException(status_code=404, detail="Study proof not found.")
 
-    proof.status = req.status
-    proof.feedback = req.feedback
+    if current_user.role != "admin":
+        allowed = db.query(SubjectAssignment).filter(
+            SubjectAssignment.lecturer_id == lec.id,
+            SubjectAssignment.subject_id == proof.subject_id,
+            SubjectAssignment.section == (proof.student.section if proof.student else "")
+        ).first()
+        if not allowed:
+            raise HTTPException(status_code=403, detail="You are not assigned to verify proofs for this subject/section.")
+
+    normalized_status = req.status.strip()
+    if normalized_status == "Approved":
+        normalized_status = "Verified"
+
+    if normalized_status not in ["Verified", "Approved", "Rejected", "Resubmission Required"]:
+        raise HTTPException(status_code=400, detail="Invalid verification status.")
+
+    reason_text = (req.feedback or "").strip()
+    if normalized_status in ["Rejected", "Resubmission Required"] and not reason_text:
+        raise HTTPException(status_code=400, detail="Please provide a clear rejection/resubmission reason.")
+
+    proof.status = normalized_status
+    proof.feedback = reason_text or "Verified by faculty."
     proof.verified_by = lec.id
     proof.verified_at = datetime.utcnow()
+    proof.updated_at = datetime.utcnow()
 
-    # Add notification for the student
     if proof.student and proof.student.user_id:
-        db.add(ActivityLog(
-            user_name=current_user.name,
-            action=f"Study Proof {req.status}",
-            details=f"Evaluated study proof '{proof.title}' for {proof.student.name}."
+        db.add(Notification(
+            user_id=proof.student.user_id,
+            title=f"Study Proof {normalized_status}",
+            message=f"Your submission '{proof.title}' was marked {normalized_status}. {reason_text}".strip(),
+            link="/student/proofs",
+            is_read=False,
+            created_at=datetime.utcnow()
         ))
 
+    db.add(ActivityLog(
+        user_id=current_user.id,
+        user_name=current_user.name,
+        action=f"Study Proof {normalized_status}",
+        details=f"Evaluated study proof '{proof.title}' for {proof.student.name if proof.student else 'Student'}."
+    ))
+
     db.commit()
-    return {"message": f"Proof marked as '{req.status}'.", "status": proof.status}
+    cache.clear()
+    return {
+        "message": f"Proof marked as '{normalized_status}'.",
+        "status": proof.status,
+        "feedback": proof.feedback
+    }
 
 # ----------------------------------------------------
 # 5. DOUBT MANAGEMENT
@@ -523,12 +584,16 @@ def get_lecturer_materials(
             "title": m.title,
             "subject_id": m.subject_id,
             "subject_name": m.subject.name if m.subject else "",
+            "subject_code": m.subject.code if m.subject else "",
             "section": m.section,
             "learner_category": m.learner_category,
             "material_type": m.material_type,
+            "module": m.module or "General",
             "file_url": m.file_url,
             "description": m.description,
-            "created_at": m.created_at.strftime("%b %d, %Y")
+            "uploader_name": m.uploader.name if m.uploader else "Faculty",
+            "created_at": m.created_at.strftime("%b %d, %Y"),
+            **get_file_metadata(m.file_url)
         }
         for m in materials
     ]
@@ -539,12 +604,19 @@ def create_lecturer_material(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    lec = get_lecturer_profile(current_user, db)
+    if current_user.role != "admin":
+        assigned_sub_ids = {a.subject_id for a in db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()}
+        if data.subject_id not in assigned_sub_ids:
+            raise HTTPException(status_code=403, detail="You can only publish materials for your assigned subjects.")
+
     mat = StudyMaterial(
         title=data.title.strip(),
         subject_id=data.subject_id,
         section=data.section,
         learner_category=data.learner_category,
         material_type=data.material_type,
+        module=(data.module or "General").strip(),
         file_url=data.file_url,
         description=data.description,
         uploaded_by=current_user.id,
@@ -552,10 +624,60 @@ def create_lecturer_material(
     )
     db.add(mat)
     db.commit()
+    cache.clear()
     return {"message": f"Material published for {data.learner_category} learners.", "id": mat.id}
 
+@router.put("/materials/{material_id}")
+def update_lecturer_material(
+    material_id: int,
+    data: StudyMaterialUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    lec = get_lecturer_profile(current_user, db)
+    mat = db.query(StudyMaterial).filter(StudyMaterial.id == material_id).first()
+    if not mat:
+        raise HTTPException(status_code=404, detail="Study material not found.")
+
+    if current_user.role != "admin":
+        assigned_sub_ids = {a.subject_id for a in db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()}
+        if mat.subject_id not in assigned_sub_ids and mat.uploaded_by != current_user.id:
+            raise HTTPException(status_code=403, detail="You can only update materials for your assigned subjects.")
+        if data.subject_id is not None and data.subject_id not in assigned_sub_ids:
+            raise HTTPException(status_code=403, detail="Cannot reassign material to an unassigned subject.")
+
+    for field in ("title", "subject_id", "section", "learner_category", "material_type", "module", "file_url", "description"):
+        val = getattr(data, field)
+        if val is not None:
+            setattr(mat, field, val.strip() if isinstance(val, str) else val)
+
+    db.commit()
+    cache.clear()
+    return {"message": "Study material updated successfully.", "id": mat.id}
+
+@router.delete("/materials/{material_id}")
+def delete_lecturer_material(
+    material_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    lec = get_lecturer_profile(current_user, db)
+    mat = db.query(StudyMaterial).filter(StudyMaterial.id == material_id).first()
+    if not mat:
+        raise HTTPException(status_code=404, detail="Study material not found.")
+
+    if current_user.role != "admin":
+        assigned_sub_ids = {a.subject_id for a in db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()}
+        if mat.subject_id not in assigned_sub_ids and mat.uploaded_by != current_user.id:
+            raise HTTPException(status_code=403, detail="You can only delete materials for your assigned subjects.")
+
+    db.delete(mat)
+    db.commit()
+    cache.clear()
+    return {"message": "Study material deleted successfully."}
+
 # ----------------------------------------------------
-# 7. ONLINE TESTS & ATTEMPTS
+# 7. ONLINE TESTS & ATTEMPTS (STRICT SUBJECT SCOPE)
 # ----------------------------------------------------
 @router.get("/tests")
 def get_lecturer_tests(
@@ -563,7 +685,17 @@ def get_lecturer_tests(
     db: Session = Depends(get_db)
 ):
     lec = get_lecturer_profile(current_user, db)
-    tests = db.query(OnlineTest).filter(OnlineTest.created_by == lec.id).order_by(OnlineTest.created_at.desc()).all()
+    assignments = db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()
+    assigned_sub_ids = list({a.subject_id for a in assignments})
+
+    query = db.query(OnlineTest)
+    if current_user.role != "admin":
+        if assigned_sub_ids:
+            query = query.filter((OnlineTest.created_by == lec.id) | (OnlineTest.subject_id.in_(assigned_sub_ids)))
+        else:
+            query = query.filter(OnlineTest.created_by == lec.id)
+
+    tests = query.order_by(OnlineTest.created_at.desc()).all()
     result = []
     for t in tests:
         attempts = db.query(StudentTestAttempt).filter(StudentTestAttempt.test_id == t.id).all()
@@ -571,11 +703,14 @@ def get_lecturer_tests(
         result.append({
             "id": t.id,
             "title": t.title,
+            "subject_id": t.subject_id,
             "subject_name": t.subject.name if t.subject else "",
+            "subject_code": t.subject.code if t.subject else "",
             "section": t.section,
             "duration_minutes": t.duration_minutes,
             "total_marks": t.total_marks,
             "passing_marks": t.passing_marks,
+            "is_active": t.is_active,
             "questions_count": len(t.questions),
             "attempts_count": len(attempts),
             "average_score": avg_score,
@@ -590,13 +725,22 @@ def create_online_test(
     db: Session = Depends(get_db)
 ):
     lec = get_lecturer_profile(current_user, db)
+    if not data.questions:
+        raise HTTPException(status_code=400, detail="Add at least one MCQ question to publish a test.")
+
+    if current_user.role != "admin":
+        assigned_sub_ids = {a.subject_id for a in db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()}
+        if data.subject_id not in assigned_sub_ids:
+            raise HTTPException(status_code=403, detail="You can create tests ONLY for your assigned subjects.")
+
+    computed_total = sum((q.marks or 2.0) for q in data.questions)
     new_test = OnlineTest(
         title=data.title.strip(),
         subject_id=data.subject_id,
         section=data.section,
         created_by=lec.id,
         duration_minutes=data.duration_minutes,
-        total_marks=data.total_marks,
+        total_marks=computed_total if computed_total > 0 else data.total_marks,
         passing_marks=data.passing_marks,
         is_active=True,
         created_at=datetime.utcnow()
@@ -612,11 +756,366 @@ def create_online_test(
             option_b=q.option_b.strip(),
             option_c=q.option_c.strip(),
             option_d=q.option_d.strip(),
-            correct_option=q.correct_option.upper(),
+            correct_option=q.correct_option.strip().upper(),
             explanation=q.explanation,
             marks=q.marks
         ))
 
     db.commit()
-    return {"message": "Online test published successfully.", "id": new_test.id}
+    cache.clear()
+    return {"message": "Subject-specific online test published successfully.", "id": new_test.id}
+
+@router.delete("/tests/{test_id}")
+def delete_lecturer_test(
+    test_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    lec = get_lecturer_profile(current_user, db)
+    t = db.query(OnlineTest).filter(OnlineTest.id == test_id).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Test not found.")
+    if current_user.role != "admin" and t.created_by != lec.id:
+        raise HTTPException(status_code=403, detail="You can only delete tests you created.")
+    db.delete(t)
+    db.commit()
+    cache.clear()
+    return {"message": "Online test deleted successfully."}
+
+# ----------------------------------------------------
+# 8. LECTURER TEACHING TIMETABLE (MON-SAT)
+# ----------------------------------------------------
+@router.get("/timetable")
+def get_lecturer_timetable(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    lec = get_lecturer_profile(current_user, db)
+    assignments = db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()
+    assigned_pairs = {(a.subject_id, a.section) for a in assignments}
+
+    entries = db.query(Timetable).all()
+    day_order = {"Monday": 1, "Tuesday": 2, "Wednesday": 3, "Thursday": 4, "Friday": 5, "Saturday": 6}
+
+    # Include lecturer's own assigned lectures/labs PLUS shared Break/Lunch slots once per day for grid alignment
+    seen_breaks = set()
+    teaching_entries = []
+    for e in sorted(entries, key=lambda x: (day_order.get(x.day_of_week, 7), x.period_number or 1, x.start_time)):
+        if (e.slot_type or "Lecture") in ["Break", "Lunch"]:
+            key = (e.day_of_week, e.period_number, e.slot_type)
+            if key not in seen_breaks:
+                seen_breaks.add(key)
+                teaching_entries.append({
+                    "id": e.id,
+                    "section": "All",
+                    "day_of_week": e.day_of_week,
+                    "period_number": e.period_number or 1,
+                    "slot_type": e.slot_type,
+                    "start_time": e.start_time,
+                    "end_time": e.end_time,
+                    "subject_id": None,
+                    "subject_name": e.slot_type,
+                    "subject_code": "",
+                    "lecturer_name": "",
+                    "room_number": e.room_number
+                })
+        elif (e.subject_id, e.section) in assigned_pairs or (lec.user and e.lecturer_name == lec.user.name):
+            teaching_entries.append({
+                "id": e.id,
+                "section": e.section,
+                "day_of_week": e.day_of_week,
+                "period_number": e.period_number or 1,
+                "slot_type": e.slot_type or "Lecture",
+                "start_time": e.start_time,
+                "end_time": e.end_time,
+                "subject_id": e.subject_id,
+                "subject_name": e.subject.name if e.subject else "",
+                "subject_code": e.subject.code if e.subject else "",
+                "lecturer_name": e.lecturer_name or "",
+                "room_number": e.room_number
+            })
+
+    return {
+        "lecturer_name": lec.user.name if lec.user else "Lecturer",
+        "entries": teaching_entries
+    }
+
+# ----------------------------------------------------
+# 9. SUBJECT-WISE ATTENDANCE MANAGEMENT
+# ----------------------------------------------------
+def _recalculate_student_attendance(student_ids: List[int], db: Session):
+    for sid in student_ids:
+        records = db.query(AttendanceRecord).filter(AttendanceRecord.student_id == sid).all()
+        if records:
+            attended = sum(1 for r in records if r.status in ["Present", "On Duty"])
+            pct = round((attended / len(records)) * 100.0, 1)
+            stu = db.query(Student).filter(Student.id == sid).first()
+            if stu:
+                stu.attendance = pct
+
+@router.get("/attendance/roster")
+def get_attendance_roster(
+    subject_id: int,
+    section: str,
+    attendance_date: str,
+    session_label: str = "Period 1",
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    lec = get_lecturer_profile(current_user, db)
+    sec = section.strip().upper()
+    if current_user.role != "admin":
+        allowed = db.query(SubjectAssignment).filter(
+            SubjectAssignment.lecturer_id == lec.id,
+            SubjectAssignment.subject_id == subject_id,
+            SubjectAssignment.section == sec
+        ).first()
+        if not allowed:
+            raise HTTPException(status_code=403, detail="You are not assigned to mark attendance for this subject/section.")
+
+    try:
+        dt = date.fromisoformat(attendance_date)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+
+    students = db.query(Student).filter(Student.section == sec).order_by(Student.usn).all()
+    existing_session = db.query(AttendanceRecord).filter(
+        AttendanceRecord.subject_id == subject_id,
+        AttendanceRecord.section == sec,
+        AttendanceRecord.attendance_date == dt,
+        AttendanceRecord.session_label == session_label
+    ).all()
+    existing_map = {r.student_id: r for r in existing_session}
+
+    # Pre-aggregate student subject attendance percentages
+    stu_ids = [s.id for s in students]
+    sub_records = db.query(AttendanceRecord).filter(
+        AttendanceRecord.student_id.in_(stu_ids),
+        AttendanceRecord.subject_id == subject_id
+    ).all() if stu_ids else []
+    sub_stats: Dict[int, List[int]] = {}  # stu_id -> [attended, total]
+    for r in sub_records:
+        pair = sub_stats.setdefault(r.student_id, [0, 0])
+        pair[1] += 1
+        if r.status in ["Present", "On Duty"]:
+            pair[0] += 1
+
+    roster = []
+    for s in students:
+        att_pair = sub_stats.get(s.id, [0, 0])
+        sub_pct = round((att_pair[0] / att_pair[1] * 100), 1) if att_pair[1] > 0 else 100.0
+        ex = existing_map.get(s.id)
+        roster.append({
+            "student_id": s.id,
+            "usn": s.usn,
+            "name": s.name,
+            "section": s.section,
+            "status": ex.status if ex else "Present",
+            "remarks": ex.remarks if ex else "",
+            "subject_conducted": att_pair[1],
+            "subject_attended": att_pair[0],
+            "subject_percentage": sub_pct,
+            "overall_attendance": s.attendance,
+            "low_attendance_warning": sub_pct < 75.0 or (s.attendance or 0) < 75.0
+        })
+
+    return {
+        "already_marked": len(existing_session) > 0,
+        "marked_count": len(existing_session),
+        "subject_id": subject_id,
+        "section": sec,
+        "attendance_date": dt.isoformat(),
+        "session_label": session_label,
+        "roster": roster
+    }
+
+@router.post("/attendance")
+def mark_section_attendance(
+    payload: AttendanceBatchMarkRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    lec = get_lecturer_profile(current_user, db)
+    sec = payload.section.strip().upper()
+    if current_user.role != "admin":
+        allowed = db.query(SubjectAssignment).filter(
+            SubjectAssignment.lecturer_id == lec.id,
+            SubjectAssignment.subject_id == payload.subject_id,
+            SubjectAssignment.section == sec
+        ).first()
+        if not allowed:
+            raise HTTPException(status_code=403, detail="You are not assigned to this subject and section.")
+
+    try:
+        dt = date.fromisoformat(payload.attendance_date)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+
+    valid_statuses = {"Present", "Absent", "On Duty"}
+    existing_records = db.query(AttendanceRecord).filter(
+        AttendanceRecord.subject_id == payload.subject_id,
+        AttendanceRecord.section == sec,
+        AttendanceRecord.attendance_date == dt,
+        AttendanceRecord.session_label == payload.session_label.strip()
+    ).all()
+
+    if existing_records and not payload.allow_update:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Duplicate attendance detected for Section {sec}, {dt.isoformat()} ({payload.session_label}). Enable update mode to modify existing session records."
+        )
+
+    existing_by_stu = {r.student_id: r for r in existing_records}
+    affected_student_ids = []
+
+    for item in payload.records:
+        st_status = item.status.strip()
+        if st_status not in valid_statuses:
+            raise HTTPException(status_code=400, detail=f"Invalid status '{st_status}'. Must be Present, Absent, or On Duty.")
+
+        if item.student_id in existing_by_stu:
+            rec = existing_by_stu[item.student_id]
+            rec.status = st_status
+            rec.remarks = item.remarks
+            rec.lecturer_id = lec.id
+            rec.updated_at = datetime.utcnow()
+        else:
+            db.add(AttendanceRecord(
+                student_id=item.student_id,
+                subject_id=payload.subject_id,
+                lecturer_id=lec.id,
+                section=sec,
+                attendance_date=dt,
+                session_label=payload.session_label.strip(),
+                status=st_status,
+                remarks=item.remarks
+            ))
+        affected_student_ids.append(item.student_id)
+
+    db.flush()
+    _recalculate_student_attendance(affected_student_ids, db)
+
+    sub = db.query(Subject).filter(Subject.id == payload.subject_id).first()
+    db.add(ActivityLog(
+        user_id=current_user.id,
+        user_name=current_user.name,
+        action="Recorded Attendance",
+        details=f"Marked {len(payload.records)} students in {sub.code if sub else ''} Section {sec} on {dt.isoformat()} ({payload.session_label})."
+    ))
+    db.commit()
+    cache.clear()
+    return {
+        "success": True,
+        "message": f"Attendance saved for {len(payload.records)} students in Section {sec}.",
+        "updated": len(existing_records) > 0
+    }
+
+@router.get("/attendance")
+def get_lecturer_attendance(
+    subject_id: Optional[int] = Query(None),
+    section: Optional[str] = Query(None),
+    view: str = Query("monthly"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    lec = get_lecturer_profile(current_user, db)
+    assignments = db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()
+    assigned_pairs = {(a.subject_id, a.section) for a in assignments}
+    assigned_sub_ids = list({a.subject_id for a in assignments})
+    assigned_sections = list({a.section for a in assignments})
+
+    if not assigned_pairs and current_user.role != "admin":
+        return {"student_summary": [], "records": [], "low_attendance_students": []}
+
+    query = db.query(AttendanceRecord)
+    if current_user.role != "admin":
+        query = query.filter(
+            AttendanceRecord.subject_id.in_(assigned_sub_ids),
+            AttendanceRecord.section.in_(assigned_sections)
+        )
+    if subject_id:
+        query = query.filter(AttendanceRecord.subject_id == subject_id)
+    if section and section != "All":
+        query = query.filter(AttendanceRecord.section == section.upper())
+
+    all_records = query.order_by(AttendanceRecord.attendance_date.desc(), AttendanceRecord.id.desc()).all()
+    if current_user.role != "admin":
+        all_records = [r for r in all_records if (r.subject_id, r.section) in assigned_pairs]
+
+    # View filter for logs
+    latest_date = all_records[0].attendance_date if all_records else date.today()
+    filtered = all_records
+    if view == "daily":
+        filtered = [r for r in filtered if r.attendance_date == latest_date]
+    elif view == "weekly":
+        cutoff = date.today() - timedelta(days=7)
+        filtered = [r for r in filtered if r.attendance_date >= cutoff]
+    elif view == "monthly":
+        cutoff = date.today() - timedelta(days=30)
+        filtered = [r for r in filtered if r.attendance_date >= cutoff]
+
+    # Aggregate student summary across matched records
+    stu_map: Dict[int, Dict[str, Any]] = {}
+    for r in all_records:
+        if not r.student:
+            continue
+        entry = stu_map.setdefault(r.student_id, {
+            "student_id": r.student_id,
+            "usn": r.student.usn,
+            "name": r.student.name,
+            "section": r.student.section,
+            "conducted": 0,
+            "present": 0,
+            "on_duty": 0,
+            "absent": 0,
+            "attended": 0,
+            "missed": 0,
+            "percentage": 0.0,
+            "low_attendance_warning": False
+        })
+        entry["conducted"] += 1
+        if r.status == "Present":
+            entry["present"] += 1
+            entry["attended"] += 1
+        elif r.status == "On Duty":
+            entry["on_duty"] += 1
+            entry["attended"] += 1
+        else:
+            entry["absent"] += 1
+            entry["missed"] += 1
+
+    student_summary = []
+    for item in stu_map.values():
+        pct = round((item["attended"] / item["conducted"] * 100), 1) if item["conducted"] > 0 else 0.0
+        item["percentage"] = pct
+        item["low_attendance_warning"] = pct < 75.0
+        student_summary.append(item)
+    student_summary.sort(key=lambda x: (x["percentage"], x["usn"]))
+
+    low_attendance = [s for s in student_summary if s["low_attendance_warning"]]
+
+    return {
+        "view": view,
+        "total_records": len(filtered),
+        "low_attendance_count": len(low_attendance),
+        "student_summary": student_summary,
+        "low_attendance_students": low_attendance,
+        "records": [
+            {
+                "id": r.id,
+                "student_id": r.student_id,
+                "student_name": r.student.name if r.student else "",
+                "usn": r.student.usn if r.student else "",
+                "section": r.section,
+                "subject_id": r.subject_id,
+                "subject_name": r.subject.name if r.subject else "",
+                "subject_code": r.subject.code if r.subject else "",
+                "attendance_date": r.attendance_date.isoformat(),
+                "session_label": r.session_label,
+                "status": r.status,
+                "remarks": r.remarks
+            }
+            for r in filtered[:200]
+        ]
+    }
 

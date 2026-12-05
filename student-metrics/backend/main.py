@@ -8,7 +8,7 @@ from typing import Optional, List, Dict, Any
 from fastapi import FastAPI, Depends, HTTPException, Query, UploadFile, File, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func, text, inspect
 
@@ -16,7 +16,7 @@ from database import engine, Base, get_db, SessionLocal
 from cache import cache
 from models import (
     Student, Subject, Assessment, Mark,
-    OnlineTest, StudyMaterial, PreviousYearPaper, Timetable
+    OnlineTest, StudyMaterial, PreviousYearPaper, Timetable, AttendanceRecord
 )
 from schemas import (
     StudentCreate, StudentUpdate, StudentListResponse, StudentListItem,
@@ -32,6 +32,9 @@ from analysis import (
 )
 from seed_portals import seed_portals_data
 from routers import auth_routes, admin_routes, lecturer_routes, student_routes
+from material_utils import (
+    resolve_upload_path, get_display_filename, guess_media_type
+)
 
 # Helper function to initialize database and seed on first run
 def init_db_and_seed():
@@ -45,10 +48,21 @@ def init_db_and_seed():
             "(SELECT count(*) FROM students), "
             "(SELECT count(*) FROM students WHERE semester = 4), "
             "(SELECT count(*) FROM marks), "
-            "(SELECT count(*) FROM users)"
+            "(SELECT count(*) FROM users), "
+            "(SELECT count(*) FROM students WHERE user_id IS NULL), "
+            "(SELECT count(*) FROM study_materials WHERE file_url LIKE '%BCS501_Module_1%' AND module IS NOT NULL), "
+            "(SELECT count(*) FROM timetables WHERE day_of_week = 'Saturday' AND slot_type = 'Lecture'), "
+            "(SELECT count(*) FROM timetables WHERE slot_type = 'Break'), "
+            "(SELECT count(*) FROM online_tests), "
+            "(SELECT count(*) FROM attendance_records)"
         )).first()
-        if row and row[0] >= 1 and row[1] >= len(SUBJECT_DEFAULTS) and row[2] >= 180 and row[3] == 0 and row[4] >= row[2] * row[1] * len(ASSESSMENT_DEFAULTS) and row[5] > 0:
-            print(f"Database already initialized ({row[2]} students, {row[1]} subjects, {row[4]} marks). Fast startup complete.")
+        if (
+            row and row[0] >= 1 and row[1] >= len(SUBJECT_DEFAULTS) and row[2] >= 180
+            and row[3] == 0 and row[4] >= row[2] * row[1] * len(ASSESSMENT_DEFAULTS)
+            and row[5] > 0 and row[6] == 0 and row[7] >= 1 and row[8] >= 1
+            and row[9] >= 1 and row[10] >= 5 and row[11] >= 1
+        ):
+            print(f"Database already initialized ({row[2]} students, {row[1]} subjects, {row[4]} marks, {row[11]} attendance). Fast startup complete.")
             return
     except Exception:
         pass
@@ -56,6 +70,7 @@ def init_db_and_seed():
         fast_db.close()
 
     Base.metadata.create_all(bind=engine)
+    recreate_timetables = False
     try:
         inspector = inspect(engine)
         with engine.begin() as conn:
@@ -75,11 +90,47 @@ def init_db_and_seed():
                     print("Migrated users table: added reset_token_expiry column.")
                 conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_reset_token ON users (reset_token)"))
 
+            if inspector.has_table("study_materials"):
+                m_cols = {c["name"] for c in inspector.get_columns("study_materials")}
+                if "module" not in m_cols:
+                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN module VARCHAR(50) DEFAULT 'General'"))
+                    print("Migrated study_materials table: added module column.")
+
+            if inspector.has_table("study_proofs"):
+                p_cols = {c["name"] for c in inspector.get_columns("study_proofs")}
+                if "updated_at" not in p_cols:
+                    conn.execute(text("ALTER TABLE study_proofs ADD COLUMN updated_at TIMESTAMP"))
+                    print("Migrated study_proofs table: added updated_at column.")
+
+            if inspector.has_table("timetables"):
+                t_col_map = {c["name"]: c for c in inspector.get_columns("timetables")}
+                if "period_number" not in t_col_map:
+                    conn.execute(text("ALTER TABLE timetables ADD COLUMN period_number INTEGER DEFAULT 1"))
+                if "slot_type" not in t_col_map:
+                    conn.execute(text("ALTER TABLE timetables ADD COLUMN slot_type VARCHAR(20) DEFAULT 'Lecture'"))
+                subj_col = t_col_map.get("subject_id")
+                if engine.dialect.name == "postgresql":
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN subject_id DROP NOT NULL"))
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN lecturer_name DROP NOT NULL"))
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN start_time TYPE VARCHAR(15)"))
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN end_time TYPE VARCHAR(15)"))
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN room_number TYPE VARCHAR(30)"))
+                elif subj_col and subj_col.get("nullable") is False:
+                    recreate_timetables = True
+
             if inspector.has_table("subjects") and engine.dialect.name == "postgresql":
                 conn.execute(text("ALTER TABLE subjects ALTER COLUMN name TYPE VARCHAR(120)"))
                 conn.execute(text("ALTER TABLE subjects ALTER COLUMN code TYPE VARCHAR(20)"))
     except Exception as e:
         print("Migration warning:", e)
+
+    if recreate_timetables:
+        try:
+            Timetable.__table__.drop(bind=engine, checkfirst=True)
+            Timetable.__table__.create(bind=engine, checkfirst=True)
+            print("Recreated SQLite timetables table with nullable Break/Lunch slots.")
+        except Exception as e:
+            print("Timetable table recreate warning:", e)
     db = SessionLocal()
     try:
         # 1. Migrate legacy school subjects to VTU V-Sem CSE (2022 Scheme) if present
@@ -263,18 +314,65 @@ app.add_middleware(
 # Static file uploads directory
 UPLOAD_DIR = os.path.join(os.path.dirname(__file__), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+for sub_dir in ("materials", "papers", "proofs"):
+    os.makedirs(os.path.join(UPLOAD_DIR, sub_dir), exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 @app.post("/api/upload")
-async def upload_file(file: UploadFile = File(...)):
+async def upload_file(file: UploadFile = File(...), folder: str = Query("general")):
     """Upload endpoint for study proofs, materials, and question papers."""
-    cleaned_name = file.filename.replace(" ", "_").replace("/", "_").replace("\\", "_")
+    allowed_folders = {"general", "proofs", "materials", "papers"}
+    target_folder = folder if folder in allowed_folders else ""
+    dest_dir = os.path.join(UPLOAD_DIR, target_folder) if target_folder and target_folder != "general" else UPLOAD_DIR
+    os.makedirs(dest_dir, exist_ok=True)
+
+    original_name = os.path.basename(file.filename or "upload.bin")
+    cleaned_name = original_name.replace(" ", "_").replace("/", "_").replace("\\", "_")
     filename = f"{uuid.uuid4().hex[:10]}_{cleaned_name}"
-    filepath = os.path.join(UPLOAD_DIR, filename)
+    filepath = os.path.join(dest_dir, filename)
     with open(filepath, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
-    file_url = f"/uploads/{filename}"
-    return {"url": file_url, "filename": file.filename}
+    rel_prefix = f"/uploads/{target_folder}" if target_folder and target_folder != "general" else "/uploads"
+    file_url = f"{rel_prefix}/{filename}"
+    return {"url": file_url, "filename": original_name}
+
+@app.get("/api/materials/{material_id}/file")
+def serve_material_file(material_id: int, download: bool = Query(False), db: Session = Depends(get_db)):
+    """Stream or download a study material PDF/file directly with proper Content-Disposition."""
+    mat = db.query(StudyMaterial).filter(StudyMaterial.id == material_id).first()
+    if not mat:
+        raise HTTPException(status_code=404, detail="Study material not found.")
+    if not mat.file_url or not mat.file_url.startswith("/uploads/"):
+        raise HTTPException(status_code=400, detail="External link; open directly in browser.")
+    abs_path = resolve_upload_path(mat.file_url)
+    if not abs_path:
+        raise HTTPException(status_code=404, detail="Material file not found on server.")
+    fname = get_display_filename(mat.file_url)
+    disposition = "attachment" if download else "inline"
+    return FileResponse(
+        abs_path,
+        media_type=guess_media_type(abs_path),
+        headers={"Content-Disposition": f'{disposition}; filename="{fname}"'}
+    )
+
+@app.get("/api/papers/{paper_id}/file")
+def serve_paper_file(paper_id: int, download: bool = Query(False), db: Session = Depends(get_db)):
+    """Stream or download a previous year question paper PDF directly."""
+    paper = db.query(PreviousYearPaper).filter(PreviousYearPaper.id == paper_id).first()
+    if not paper:
+        raise HTTPException(status_code=404, detail="Question paper not found.")
+    if not paper.file_url or not paper.file_url.startswith("/uploads/"):
+        raise HTTPException(status_code=400, detail="External link; open directly in browser.")
+    abs_path = resolve_upload_path(paper.file_url)
+    if not abs_path:
+        raise HTTPException(status_code=404, detail="Question paper file not found on server.")
+    fname = get_display_filename(paper.file_url)
+    disposition = "attachment" if download else "inline"
+    return FileResponse(
+        abs_path,
+        media_type=guess_media_type(abs_path),
+        headers={"Content-Disposition": f'{disposition}; filename="{fname}"'}
+    )
 
 # Include upgraded portal routers
 app.include_router(auth_routes.router)

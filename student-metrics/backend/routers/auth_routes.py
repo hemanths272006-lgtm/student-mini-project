@@ -26,16 +26,15 @@ from auth import (
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 def set_auth_cookie(response: Response, token: str, days: int = 7):
-    """Sets a secure HttpOnly cookie for session token if response object is provided."""
-    if response:
-        response.set_cookie(
-            key="access_token",
-            value=token,
-            httponly=True,
-            max_age=days * 24 * 3600,
-            samesite="lax",
-            secure=False  # Allows HTTP in local dev while working over HTTPS in production
-        )
+    """Sets a secure HttpOnly cookie for session token."""
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        httponly=True,
+        max_age=days * 24 * 3600,
+        samesite="lax",
+        secure=False  # Allows HTTP in local dev while working over HTTPS in production
+    )
 
 def get_user_profile_payload(user: User, db: Session):
     """Builds a rich user profile object with linked lecturer or student details."""
@@ -454,8 +453,7 @@ def logout(response: Response):
     """
     Clears the HttpOnly access token cookie.
     """
-    if response:
-        response.delete_cookie(key="access_token", path="/")
+    response.delete_cookie(key="access_token", path="/")
     return {"message": "Logged out successfully", "success": True}
 
 

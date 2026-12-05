@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StudentPortalService } from '../../services/api';
+import { StudentPortalService, getMaterialFileUrl, resolveFileUrl } from '../../services/api';
 import { useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
@@ -13,7 +13,8 @@ import {
   CalendarDays,
   ArrowRight,
   Clock,
-  CheckCircle2
+  CheckCircle2,
+  UserCheck
 } from 'lucide-react';
 
 export const StudentDashboard = () => {
@@ -100,16 +101,54 @@ export const StudentDashboard = () => {
             <p className="text-3xl font-extrabold text-white">{student.overall_average}%</p>
           </div>
           <div className="h-10 w-[1px] bg-white/30"></div>
-          <div className="text-right">
+          <div className="text-right cursor-pointer" onClick={() => navigate('/student/attendance')}>
             <p className="text-xs text-pink-100 uppercase font-semibold">Attendance</p>
-            <p className="text-3xl font-extrabold text-white">{student.attendance}%</p>
+            <p className="text-3xl font-extrabold text-white">{kpi.attendance ?? student.attendance}%</p>
+            {kpi.low_attendance_warning && (
+              <span className="inline-block text-[10px] font-bold bg-rose-700 text-white px-2 py-0.5 rounded-full mt-0.5">
+                Below 75% Alert
+              </span>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Quick KPI Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm flex items-center gap-3">
+      {kpi.low_attendance_warning && (
+        <div
+          onClick={() => navigate('/student/attendance')}
+          className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-3 cursor-pointer hover:bg-rose-100/60 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+            <p className="text-xs sm:text-sm font-semibold text-rose-800">
+              Low Attendance Warning: Your attendance is {kpi.attendance ?? student.attendance}% (&lt;75% VTU requirement). Click to view subject-wise attendance.
+            </p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-rose-600 shrink-0" />
+        </div>
+      )}
+
+      {/* Quick KPI Stats + 1-Click Navigation */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div
+          onClick={() => navigate('/student/attendance')}
+          className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
+        >
+          <div className="w-10 h-10 rounded-lg bg-pink-50 text-rose-600 flex items-center justify-center shrink-0">
+            <UserCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-500">Attendance</p>
+            <p className="text-lg font-bold text-slate-900">
+              {kpi.classes_attended ?? 0}/{kpi.classes_conducted ?? 0} ({kpi.attendance ?? student.attendance}%)
+            </p>
+          </div>
+        </div>
+
+        <div
+          onClick={() => navigate('/student/tests')}
+          className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
+        >
           <div className="w-10 h-10 rounded-lg bg-pink-50 text-rose-600 flex items-center justify-center shrink-0">
             <ClipboardList className="w-5 h-5" />
           </div>
@@ -119,17 +158,23 @@ export const StudentDashboard = () => {
           </div>
         </div>
 
-        <div className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm flex items-center gap-3">
+        <div
+          onClick={() => navigate('/student/proofs')}
+          className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
+        >
           <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
             <UploadCloud className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-slate-500">Verified Study Proofs</p>
-            <p className="text-lg font-bold text-emerald-700">{kpi.proofs_verified} Verified</p>
+            <p className="text-xs text-slate-500">Study Proofs</p>
+            <p className="text-lg font-bold text-emerald-700">{kpi.proofs_verified} Approved</p>
           </div>
         </div>
 
-        <div className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm flex items-center gap-3">
+        <div
+          onClick={() => navigate('/student/doubts')}
+          className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
+        >
           <div className="w-10 h-10 rounded-lg bg-rose-50 text-pink-600 flex items-center justify-center shrink-0">
             <HelpCircle className="w-5 h-5" />
           </div>
@@ -139,7 +184,10 @@ export const StudentDashboard = () => {
           </div>
         </div>
 
-        <div className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm flex items-center gap-3">
+        <div
+          onClick={() => navigate('/student/report-card')}
+          className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3 col-span-2 lg:col-span-1"
+        >
           <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <Award className="w-5 h-5" />
           </div>
@@ -250,7 +298,7 @@ export const StudentDashboard = () => {
                       <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{m.description || 'Reference notes'}</p>
                     </div>
                     <a
-                      href={m.file_url}
+                      href={m.file_url?.startsWith('/uploads/') ? getMaterialFileUrl(m.id, false) : resolveFileUrl(m.file_url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-1.5 bg-pink-50 hover:bg-pink-100 text-rose-700 rounded-lg text-xs font-semibold shrink-0"

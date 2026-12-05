@@ -1,23 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
-  LayoutDashboard,
-  ClipboardList,
-  UploadCloud,
-  BookOpenCheck,
-  FileArchive,
-  CalendarDays,
-  HelpCircle,
-  Award,
-  LogOut,
-  GraduationCap,
-  School
+  LayoutDashboard, ClipboardList, UploadCloud, BookOpenCheck, FileArchive,
+  CalendarDays, HelpCircle, Award, LogOut, GraduationCap, School, UserCheck, Menu, X
 } from 'lucide-react';
+import ProfileDropdown from './ProfileDropdown';
 
 export const StudentLayout = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -26,35 +19,54 @@ export const StudentLayout = () => {
 
   const navLinks = [
     { to: '/student', label: 'My Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/student/tests', label: 'Online MCQ Tests', icon: ClipboardList },
-    { to: '/student/proofs', label: 'Upload Study Proof', icon: UploadCloud },
-    { to: '/student/materials', label: 'Recommended Materials', icon: BookOpenCheck },
-    { to: '/student/question-papers', label: 'Previous Year Papers', icon: FileArchive },
+    { to: '/student/attendance', label: 'My Attendance', icon: UserCheck },
     { to: '/student/timetable', label: 'Weekly Timetable', icon: CalendarDays },
+    { to: '/student/tests', label: 'Online MCQ Tests', icon: ClipboardList },
+    { to: '/student/materials', label: 'Study Materials', icon: BookOpenCheck },
+    { to: '/student/proofs', label: 'Study Proof Upload', icon: UploadCloud },
+    { to: '/student/question-papers', label: 'Question Papers', icon: FileArchive },
     { to: '/student/doubts', label: 'Ask Faculty Doubts', icon: HelpCircle },
     { to: '/student/report-card', label: 'Official Report Card', icon: Award },
   ];
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-white via-pink-50 to-pink-100 overflow-hidden font-sans">
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 z-30 lg:hidden backdrop-blur-xs"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       {/* White & Gradient Pink Sidebar */}
-      <aside className="w-64 bg-gradient-to-b from-white via-white to-pink-50/95 text-slate-800 border-r border-pink-100 flex flex-col justify-between shrink-0 shadow-lg shadow-pink-500/5 z-20">
-        <div>
-          {/* Brand header */}
-          <div className="p-5 border-b border-pink-100 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/25">
-              <School className="w-5 h-5" />
+      <aside
+        className={`fixed inset-y-0 left-0 lg:static w-64 bg-gradient-to-b from-white via-white to-pink-50/95 text-slate-800 border-r border-pink-100 flex flex-col justify-between shrink-0 shadow-lg shadow-pink-500/5 z-40 transition-transform duration-200 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        <div className="flex flex-col min-h-0 flex-1">
+          <div className="p-5 border-b border-pink-100 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/25">
+                <School className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="font-bold text-sm tracking-wide text-slate-900">Student Portal</h2>
+                <span className="text-[10px] font-semibold tracking-wider uppercase text-rose-600 bg-pink-50 px-2 py-0.5 rounded border border-pink-200">
+                  Academic Desk
+                </span>
+              </div>
             </div>
-            <div>
-              <h2 className="font-bold text-sm tracking-wide text-slate-900">Student Portal</h2>
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-rose-600 bg-pink-50 px-2 py-0.5 rounded border border-pink-200">
-                Academic Desk
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              className="lg:hidden p-1 rounded-lg text-slate-400 hover:text-rose-600"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="p-3 space-y-1">
+          <nav className="p-3 space-y-1 overflow-y-auto flex-1">
             {navLinks.map((item) => {
               const Icon = item.icon;
               return (
@@ -62,6 +74,7 @@ export const StudentLayout = () => {
                   key={item.to}
                   to={item.to}
                   end={item.end}
+                  onClick={() => setSidebarOpen(false)}
                   className={({ isActive }) =>
                     `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
                       isActive
@@ -70,15 +83,14 @@ export const StudentLayout = () => {
                     }`
                   }
                 >
-                  <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
                 </NavLink>
               );
             })}
           </nav>
         </div>
 
-        {/* User Card & Logout */}
         <div className="p-4 border-t border-pink-100 bg-white/60">
           <div className="flex items-center gap-3 mb-3">
             <img
@@ -90,7 +102,7 @@ export const StudentLayout = () => {
               <p className="text-sm font-semibold text-slate-900 truncate">{user?.name || 'Student'}</p>
               <div className="flex items-center gap-1 text-[11px] text-rose-600 font-medium">
                 <GraduationCap className="w-3 h-3" />
-                <span>Enrolled Student</span>
+                <span>Individual Account</span>
               </div>
             </div>
           </div>
@@ -104,28 +116,44 @@ export const StudentLayout = () => {
         </div>
       </aside>
 
-      {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top Navbar */}
-        <header className="h-16 bg-white/85 backdrop-blur-md border-b border-pink-100 flex items-center justify-between px-8 shadow-sm shrink-0">
-          <div>
-            <h1 className="text-base font-semibold text-slate-800">Student Learning & Assessment Portal</h1>
-            <p className="text-xs text-slate-500">Autonomous Institute of Engineering & Technology</p>
+        <header className="h-16 bg-white/85 backdrop-blur-md border-b border-pink-100 flex items-center justify-between px-4 sm:px-8 shadow-sm shrink-0">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-pink-50 hover:text-rose-600"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="text-sm sm:text-base font-semibold text-slate-800">
+                Student Learning & Assessment Portal
+              </h1>
+              <p className="text-xs text-slate-500 hidden sm:block">
+                Autonomous Institute of Engineering & Technology
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 px-3 py-1 bg-pink-50 border border-pink-200 rounded-full text-xs font-medium text-rose-700">
-              <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse"></span>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-2 px-3 py-1 bg-pink-50 border border-pink-200 rounded-full text-xs font-medium text-rose-700">
+              <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse" />
               Student Desk Online
             </div>
+            <ProfileDropdown
+              user={user}
+              roleLabel="Enrolled Student"
+              onLogout={handleLogout}
+              homePath="/student"
+            />
           </div>
         </header>
 
-        {/* Scrollable Page Body */}
-        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-gradient-to-br from-white via-pink-50/85 to-rose-100/90">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-gradient-to-br from-white via-pink-50/85 to-rose-100/90">
           <Outlet />
         </main>
       </div>
     </div>
   );
 };
-

@@ -13,6 +13,7 @@ import {
   Eye,
   CheckCircle2
 } from 'lucide-react';
+import CustomSelect from '../../components/CustomSelect';
 
 export const LecturerClassification = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -222,35 +223,36 @@ export const LecturerClassification = () => {
           />
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* Section Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-slate-500 font-medium">Section:</span>
-            <select
+          <div className="w-44">
+            <CustomSelect
+              size="sm"
               value={currentSection}
-              onChange={(e) => handleSectionSelect(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none"
-            >
-              <option value="">All (A, B, C)</option>
-              <option value="A">Section A</option>
-              <option value="B">Section B</option>
-              <option value="C">Section C</option>
-            </select>
+              onChange={handleSectionSelect}
+              options={[
+                { value: '', label: 'All Sections (A, B, C)' },
+                { value: 'A', label: 'Section A' },
+                { value: 'B', label: 'Section B' },
+                { value: 'C', label: 'Section C' },
+              ]}
+            />
           </div>
 
           {/* Sort By */}
-          <div className="flex items-center gap-1.5">
-            <ArrowUpDown className="w-4 h-4 text-slate-400" />
-            <select
+          <div className="w-48">
+            <CustomSelect
+              size="sm"
+              icon={ArrowUpDown}
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none"
-            >
-              <option value="marks_desc">Highest Marks First</option>
-              <option value="marks_asc">Lowest Marks First</option>
-              <option value="attendance_desc">Highest Attendance</option>
-              <option value="attendance_asc">Lowest Attendance</option>
-            </select>
+              onChange={setSortBy}
+              options={[
+                { value: 'marks_desc', label: 'Highest Marks First' },
+                { value: 'marks_asc', label: 'Lowest Marks First' },
+                { value: 'attendance_desc', label: 'Highest Attendance' },
+                { value: 'attendance_asc', label: 'Lowest Attendance' },
+              ]}
+            />
           </div>
         </div>
       </div>

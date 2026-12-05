@@ -11,7 +11,9 @@ import {
   ClipboardCheck,
   BookOpen,
   ArrowRight,
-  School
+  School,
+  CalendarDays,
+  UserCheck
 } from 'lucide-react';
 
 export const LecturerDashboard = () => {
@@ -175,7 +177,55 @@ export const LecturerDashboard = () => {
       </div>
 
       {/* Action shortcuts */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div
+          onClick={() => navigate('/lecturer/attendance')}
+          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <UserCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="font-bold text-slate-800 text-sm">Mark Class Attendance</p>
+              <p className="text-xs text-slate-500">Subject & section attendance register</p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-rose-500" />
+        </div>
+
+        <div
+          onClick={() => navigate('/lecturer/timetable')}
+          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
+              <CalendarDays className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="font-bold text-slate-800 text-sm">Teaching Timetable</p>
+              <p className="text-xs text-slate-500">Monday–Saturday assigned classes</p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-rose-500" />
+        </div>
+
+        <div
+          onClick={() => navigate('/lecturer/materials')}
+          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-pink-50 text-rose-600 flex items-center justify-center">
+              <BookOpen className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="font-bold text-slate-800 text-sm">Study Materials</p>
+              <p className="text-xs text-slate-500">Upload PDFs & module notes</p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-rose-500" />
+        </div>
+
         <div
           onClick={() => navigate('/lecturer/proofs')}
           className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"

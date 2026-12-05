@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Save, AlertCircle, Sparkles } from 'lucide-react';
 import { CategoryBadge } from './Badge';
 import { StudentService, DEFAULT_VTU_SUBJECTS } from '../services/api';
+import CustomSelect from './CustomSelect';
 
 const TESTS = ["Test 1", "Test 2", "Test 3", "Test 4"];
 
@@ -227,18 +228,16 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Section <span className="text-rose-500">*</span>
-                </label>
-                <select
+                <CustomSelect
+                  label="Section *"
                   value={formData.section}
-                  onChange={(e) => setFormData({ ...formData, section: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-                >
-                  <option value="A">Section A</option>
-                  <option value="B">Section B</option>
-                  <option value="C">Section C</option>
-                </select>
+                  onChange={(val) => setFormData({ ...formData, section: val })}
+                  options={[
+                    { value: 'A', label: 'Section A' },
+                    { value: 'B', label: 'Section B' },
+                    { value: 'C', label: 'Section C' },
+                  ]}
+                />
               </div>
 
               <div>

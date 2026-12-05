@@ -1,55 +1,66 @@
 import React, { useState, useEffect } from 'react';
-import { LecturerService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
+import { LecturerService } from '../../services/api';
 import {
-  ClipboardCheck,
-  Plus,
-  Clock,
-  CheckCircle2,
-  Trash2,
-  AlertCircle
+  ClipboardCheck, Plus, Clock, CheckCircle2, Trash2, AlertCircle, BookOpen, Layers, X
 } from 'lucide-react';
+import CustomSelect from '../../components/CustomSelect';
+
+const EMPTY_Q = () => ({
+  question_text: '',
+  option_a: '',
+  option_b: '',
+  option_c: '',
+  option_d: '',
+  correct_option: 'A',
+  explanation: '',
+  marks: 2.0
+});
 
 export const LecturerTests = () => {
   const [tests, setTests] = useState([]);
-  const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
+  const [assignedSubjects, setAssignedSubjects] = useState([]);
+  const [assignedSections, setAssignedSections] = useState(['All', 'A', 'B', 'C']);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [testForm, setTestForm] = useState({
     title: '',
-    subject_id: 4,
+    subject_id: '',
     section: 'All',
     duration_minutes: 20,
-    total_marks: 20,
-    passing_marks: 10,
-    questions: [
-      {
-        question_text: '',
-        option_a: '',
-        option_b: '',
-        option_c: '',
-        option_d: '',
-        correct_option: 'A',
-        explanation: '',
-        marks: 2.0
-      }
-    ]
+    total_marks: 10,
+    passing_marks: 5,
+    questions: [EMPTY_Q()]
   });
   const [message, setMessage] = useState(null);
 
   useEffect(() => {
-    loadTests();
-    StudentService.getSubjects()
-      .then((res) => {
-        if (Array.isArray(res) && res.length > 0) setSubjects(res);
-      })
-      .catch(() => {});
+    loadAll();
   }, []);
 
-  const loadTests = async () => {
+  const loadAll = async () => {
     try {
       setLoading(true);
-      const data = await LecturerService.getTests();
-      setTests(data);
+      const [testsRes, clsRes] = await Promise.all([
+        LecturerService.getTests(),
+        LecturerService.getAssignedClasses(),
+      ]);
+      setTests(testsRes || []);
+
+      const uniqueSubs = [];
+      const seen = new Set();
+      const secSet = new Set();
+      (clsRes || []).forEach((c) => {
+        secSet.add(c.section);
+        if (!seen.has(c.subject_id)) {
+          seen.add(c.subject_id);
+          uniqueSubs.push({ id: c.subject_id, name: c.subject_name, code: c.subject_code });
+        }
+      });
+      setAssignedSubjects(uniqueSubs);
+      setAssignedSections(['All', ...Array.from(secSet).sort()]);
+      if (uniqueSubs.length && !testForm.subject_id) {
+        setTestForm((prev) => ({ ...prev, subject_id: uniqueSubs[0].id }));
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -60,19 +71,7 @@ export const LecturerTests = () => {
   const handleAddQuestion = () => {
     setTestForm((prev) => ({
       ...prev,
-      questions: [
-        ...prev.questions,
-        {
-          question_text: '',
-          option_a: '',
-          option_b: '',
-          option_c: '',
-          option_d: '',
-          correct_option: 'A',
-          explanation: '',
-          marks: 2.0
-        }
-      ]
+      questions: [...prev.questions, EMPTY_Q()]
     }));
   };
 
@@ -84,326 +83,311 @@ export const LecturerTests = () => {
 
   const handleRemoveQuestion = (index) => {
     if (testForm.questions.length <= 1) return;
-    const updated = testForm.questions.filter((_, i) => i !== index);
-    setTestForm({ ...testForm, questions: updated });
+    setTestForm({ ...testForm, questions: testForm.questions.filter((_, i) => i !== index) });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!testForm.subject_id) {
+      setMessage({ type: 'error', text: 'Select one of your assigned subjects.' });
+      return;
+    }
     try {
-      await LecturerService.createTest(testForm);
+      const total = testForm.questions.reduce((acc, q) => acc + Number(q.marks || 2), 0);
+      await LecturerService.createTest({
+        ...testForm,
+        subject_id: Number(testForm.subject_id),
+        total_marks: total,
+      });
       setShowModal(false);
-      setMessage({ type: 'success', text: 'Online MCQ test published successfully!' });
-      loadTests();
+      setMessage({ type: 'success', text: 'Subject-specific online MCQ test published successfully!' });
+      await loadAll();
       setTestForm({
         title: '',
-        subject_id: subjects[0]?.id || 4,
+        subject_id: assignedSubjects[0]?.id || '',
         section: 'All',
         duration_minutes: 20,
-        total_marks: 20,
-        passing_marks: 10,
-        questions: [
-          {
-            question_text: '',
-            option_a: '',
-            option_b: '',
-            option_c: '',
-            option_d: '',
-            correct_option: 'A',
-            explanation: '',
-            marks: 2.0
-          }
-        ]
+        total_marks: 10,
+        passing_marks: 5,
+        questions: [EMPTY_Q()]
       });
     } catch (err) {
-      setMessage({ type: 'error', text: 'Failed to create test.' });
+      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to publish test.' });
+    }
+  };
+
+  const handleDeleteTest = async (id) => {
+    if (!window.confirm('Delete this online test and its questions?')) return;
+    try {
+      await LecturerService.deleteTest(id);
+      setMessage({ type: 'success', text: 'Online test deleted.' });
+      await loadAll();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to delete test.' });
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Online MCQ Tests Management</h2>
-          <p className="text-sm text-slate-500">
-            Publish timed assessments with automated evaluation and instant scoring for students.
-          </p>
+      <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
+            <ClipboardCheck className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Subject-Specific Online MCQ Tests</h2>
+            <p className="text-sm text-slate-500">
+              Create & manage syllabus-pure online quizzes strictly for your assigned subjects
+            </p>
+          </div>
         </div>
+
         <button
+          type="button"
           onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-md shadow-emerald-600/20"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md hover:opacity-95"
         >
           <Plus className="w-4 h-4" />
-          <span>Create New Online Test</span>
+          <span>Create Subject Test</span>
         </button>
       </div>
 
       {message && (
         <div
-          className={`p-4 rounded-xl flex items-center gap-2 text-sm ${
+          className={`p-3.5 rounded-xl border text-sm font-medium flex items-center justify-between ${
             message.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-red-50 text-red-800 border border-red-200'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
           }`}
         >
-          {message.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
-          ) : (
-            <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
-          )}
-          <span>{message.text}</span>
+          <span className="flex items-center gap-2">
+            {message.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            {message.text}
+          </span>
+          <button type="button" onClick={() => setMessage(null)} className="text-xs underline">
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* Tests Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {loading ? (
-          <div className="col-span-full p-16 text-center">
-            <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          </div>
-        ) : tests.length === 0 ? (
-          <div className="col-span-full bg-white p-12 text-center rounded-2xl border border-slate-200 text-slate-400">
-            No active tests created yet.
-          </div>
-        ) : (
-          tests.map((t) => (
-            <div
-              key={t.id}
-              className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-emerald-400 transition-all"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    {t.subject_name}
-                  </span>
-                  <span className="flex items-center gap-1 text-xs text-slate-500 font-medium">
-                    <Clock className="w-3.5 h-3.5" /> {t.duration_minutes} Mins
-                  </span>
-                </div>
-                <h4 className="font-bold text-slate-900 text-base">{t.title}</h4>
-                <div className="grid grid-cols-2 gap-2 mt-4 text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                  <div>
-                    <span className="text-slate-400 block">Questions</span>
-                    <span className="font-bold text-slate-800">{t.questions_count} MCQs</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Total Marks</span>
-                    <span className="font-bold text-slate-800">{t.total_marks} Pts</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Passing Marks</span>
-                    <span className="font-bold text-slate-800">{t.passing_marks} Pts</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Student Attempts</span>
-                    <span className="font-bold text-emerald-700">{t.attempts_count} Taken</span>
-                  </div>
+      {loading ? (
+        <div className="p-12 text-center bg-white rounded-2xl border border-pink-100">
+          <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin mx-auto" />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {tests.map((t) => (
+            <div key={t.id} className="bg-white rounded-2xl border border-pink-100 p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-bold">
+                  {t.subject_code || 'VTU'}
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-500">Sec {t.section}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTest(t.id)}
+                    className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    title="Delete test"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
 
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
-                <span>Section: {t.section}</span>
-                <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Active
-                </span>
+              <h3 className="text-base font-bold text-slate-900">{t.title}</h3>
+              <p className="text-xs font-semibold text-rose-600">{t.subject_name}</p>
+
+              <div className="grid grid-cols-3 gap-2 pt-2 text-center">
+                <div className="p-2 rounded-xl bg-pink-50/50 border border-pink-100">
+                  <p className="text-[10px] text-slate-400 uppercase font-bold">Questions</p>
+                  <p className="text-sm font-extrabold text-slate-800">{t.questions_count}</p>
+                </div>
+                <div className="p-2 rounded-xl bg-pink-50/50 border border-pink-100">
+                  <p className="text-[10px] text-slate-400 uppercase font-bold">Attempts</p>
+                  <p className="text-sm font-extrabold text-slate-800">{t.attempts_count}</p>
+                </div>
+                <div className="p-2 rounded-xl bg-pink-50/50 border border-pink-100">
+                  <p className="text-[10px] text-slate-400 uppercase font-bold">Avg Score</p>
+                  <p className="text-sm font-extrabold text-emerald-600">{t.average_score}</p>
+                </div>
               </div>
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
-      {/* Create Test Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 my-8 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-bold text-slate-900 mb-4">Create Online MCQ Assessment</h3>
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowModal(false)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-pink-100 pb-3">
+              <h3 className="text-lg font-bold text-slate-900">Create Subject-Specific MCQ Test</h3>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="p-1.5 rounded-xl hover:bg-pink-50 text-slate-400 hover:text-rose-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Test Title</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Unit 3: Algorithm Complexity & Tree Traversals"
                   value={testForm.title}
                   onChange={(e) => setTestForm({ ...testForm, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder="e.g. BCS501 Module 2 Requirements Engineering Quiz"
+                  className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <CustomSelect
+                  label="Assigned Subject (Strictly Scoped)"
+                  value={String(testForm.subject_id)}
+                  onChange={(val) => setTestForm({ ...testForm, subject_id: Number(val) })}
+                  icon={BookOpen}
+                  options={assignedSubjects.map((s) => ({
+                    value: String(s.id),
+                    label: s.name,
+                    badge: s.code,
+                  }))}
+                />
+                <CustomSelect
+                  label="Target Section"
+                  value={testForm.section}
+                  onChange={(val) => setTestForm({ ...testForm, section: val })}
+                  icon={Layers}
+                  options={assignedSections.map((s) => ({
+                    value: s,
+                    label: s === 'All' ? 'All Assigned Sections' : `Section ${s}`,
+                  }))}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
-                  <select
-                    value={testForm.subject_id}
-                    onChange={(e) => setTestForm({ ...testForm, subject_id: parseInt(e.target.value) })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  >
-                    {subjects.map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.code ? `${sub.code} - ${sub.name}` : sub.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Section</label>
-                  <select
-                    value={testForm.section}
-                    onChange={(e) => setTestForm({ ...testForm, section: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  >
-                    <option value="All">All Sections</option>
-                    <option value="A">Section A</option>
-                    <option value="B">Section B</option>
-                    <option value="C">Section C</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Duration (Mins)</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Duration (Minutes)</label>
                   <input
                     type="number"
-                    min="5"
-                    max="180"
+                    min={5}
+                    max={180}
                     value={testForm.duration_minutes}
-                    onChange={(e) => setTestForm({ ...testForm, duration_minutes: parseInt(e.target.value) || 20 })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    onChange={(e) => setTestForm({ ...testForm, duration_minutes: Number(e.target.value) })}
+                    className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Passing Marks</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={testForm.passing_marks}
+                    onChange={(e) => setTestForm({ ...testForm, passing_marks: Number(e.target.value) })}
+                    className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
                   />
                 </div>
               </div>
 
-              {/* Questions Section */}
-              <div className="pt-4 border-t border-slate-200">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-bold text-sm text-slate-800">
-                    Questions ({testForm.questions.length})
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-slate-800">
+                    Subject MCQ Questions ({testForm.questions.length})
                   </h4>
                   <button
                     type="button"
                     onClick={handleAddQuestion}
-                    className="flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800"
+                    className="px-3 py-1 rounded-xl bg-pink-50 hover:bg-pink-100 text-rose-700 border border-pink-200 text-xs font-bold"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Add Question
+                    + Add Question
                   </button>
                 </div>
 
-                <div className="space-y-4">
-                  {testForm.questions.map((q, idx) => (
-                    <div key={idx} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs text-slate-700">Question {idx + 1}</span>
-                        {testForm.questions.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveQuestion(idx)}
-                            className="text-red-500 hover:text-red-700 text-xs"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      <input
-                        type="text"
-                        required
-                        placeholder="Type question prompt here..."
-                        value={q.question_text}
-                        onChange={(e) => handleQuestionChange(idx, 'question_text', e.target.value)}
-                        className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-                      />
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          required
-                          placeholder="Option A"
-                          value={q.option_a}
-                          onChange={(e) => handleQuestionChange(idx, 'option_a', e.target.value)}
-                          className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                        />
-                        <input
-                          type="text"
-                          required
-                          placeholder="Option B"
-                          value={q.option_b}
-                          onChange={(e) => handleQuestionChange(idx, 'option_b', e.target.value)}
-                          className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                        />
-                        <input
-                          type="text"
-                          required
-                          placeholder="Option C"
-                          value={q.option_c}
-                          onChange={(e) => handleQuestionChange(idx, 'option_c', e.target.value)}
-                          className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                        />
-                        <input
-                          type="text"
-                          required
-                          placeholder="Option D"
-                          value={q.option_d}
-                          onChange={(e) => handleQuestionChange(idx, 'option_d', e.target.value)}
-                          className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
-                            Correct Answer
-                          </label>
-                          <select
-                            value={q.correct_option}
-                            onChange={(e) => handleQuestionChange(idx, 'correct_option', e.target.value)}
-                            className="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white font-bold"
-                          >
-                            <option value="A">Option A</option>
-                            <option value="B">Option B</option>
-                            <option value="C">Option C</option>
-                            <option value="D">Option D</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
-                            Marks for Question
-                          </label>
-                          <input
-                            type="number"
-                            min="1"
-                            max="20"
-                            step="0.5"
-                            value={q.marks}
-                            onChange={(e) => handleQuestionChange(idx, 'marks', parseFloat(e.target.value) || 2.0)}
-                            className="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white"
-                          />
-                        </div>
-                      </div>
-
-                      <input
-                        type="text"
-                        placeholder="Explanation for correct answer (shown after submission)..."
-                        value={q.explanation}
-                        onChange={(e) => handleQuestionChange(idx, 'explanation', e.target.value)}
-                        className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                      />
+                {testForm.questions.map((q, idx) => (
+                  <div key={idx} className="p-4 rounded-2xl bg-pink-50/40 border border-pink-100 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-rose-700">Question {idx + 1}</span>
+                      {testForm.questions.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveQuestion(idx)}
+                          className="text-xs text-rose-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
-                  ))}
-                </div>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Enter subject-specific question..."
+                      value={q.question_text}
+                      onChange={(e) => handleQuestionChange(idx, 'question_text', e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-white border border-pink-200 rounded-xl"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      {['a', 'b', 'c', 'd'].map((opt) => (
+                        <input
+                          key={opt}
+                          type="text"
+                          required
+                          placeholder={`Option ${opt.toUpperCase()}`}
+                          value={q[`option_${opt}`]}
+                          onChange={(e) => handleQuestionChange(idx, `option_${opt}`, e.target.value)}
+                          className="px-3 py-1.5 text-xs bg-white border border-pink-200 rounded-lg"
+                        />
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <CustomSelect
+                        label="Correct Option"
+                        size="sm"
+                        value={q.correct_option}
+                        onChange={(val) => handleQuestionChange(idx, 'correct_option', val)}
+                        options={[
+                          { value: 'A', label: 'Option A' },
+                          { value: 'B', label: 'Option B' },
+                          { value: 'C', label: 'Option C' },
+                          { value: 'D', label: 'Option D' },
+                        ]}
+                      />
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">Marks</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={q.marks}
+                          onChange={(e) => handleQuestionChange(idx, 'marks', Number(e.target.value))}
+                          className="w-full px-3 py-1.5 text-xs bg-white border border-pink-200 rounded-xl"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50"
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-md shadow-emerald-600/20"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md"
                 >
-                  Publish Online Test
+                  Publish Subject Test
                 </button>
               </div>
             </form>
@@ -413,4 +397,3 @@ export const LecturerTests = () => {
     </div>
   );
 };
-

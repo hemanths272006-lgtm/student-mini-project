@@ -67,12 +67,18 @@ export const LecturerMarks = () => {
     if (!selectedStudent) return;
     try {
       setSaving(true);
-      const marksList = [];
+      const origLookup = {};
+      selectedStudent.marks_matrix?.forEach((m) => {
+        origLookup[`${m.subject_name}_${m.assessment_name}`] = m.score;
+      });
+
+      const changedList = [];
       subjects.forEach((sub) => {
         assessments.forEach((ass) => {
           const key = `${sub}_${ass}`;
-          if (marksGrid[key] !== undefined) {
-            marksList.push({
+          if (marksGrid[key] !== undefined && marksGrid[key] !== origLookup[key]) {
+            changedList.push({
+              student_id: selectedStudent.id,
               subject: sub,
               test: ass,
               score: marksGrid[key]
@@ -81,15 +87,17 @@ export const LecturerMarks = () => {
         });
       });
 
-      await LecturerService.saveMarks({
-        student_id: selectedStudent.id,
-        marks: marksList
-      });
+      if (changedList.length === 0) {
+        setMessage({ type: 'success', text: 'No mark changes detected.' });
+        return;
+      }
 
-      setMessage({ type: 'success', text: `Marks for ${selectedStudent.name} saved successfully.` });
+      await Promise.all(changedList.map((item) => LecturerService.saveMarks(item)));
+
+      setMessage({ type: 'success', text: `Saved ${changedList.length} updated mark(s) for ${selectedStudent.name}.` });
       loadStudents();
     } catch (err) {
-      setMessage({ type: 'error', text: 'Failed to update marks.' });
+      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to update marks.' });
     } finally {
       setSaving(false);
     }
