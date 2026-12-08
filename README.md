@@ -3,22 +3,23 @@
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=flat&logo=fastapi)](https://fastapi.tiangolo.com/)
 [![React 18](https://img.shields.io/badge/Frontend-React%2018%20+%20Vite-61DAFB?style=flat&logo=react)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
-[![SQLite](https://img.shields.io/badge/Database-SQLite%203-003B57?style=flat&logo=sqlite)](https://www.sqlite.org/)
+[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%20%2F%20SQLite-003B57?style=flat&logo=postgresql)](https://www.postgresql.org/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A complete, full-stack Academic Management & Student Learning Performance Analysis System featuring a **Premium Dark-Themed Authentication System (VaultCash Design)**, **Three Dedicated Portals (Admin, Lecturer, Student)**, **Real Database Salted PBKDF2 Password Encryption & JWT Sessions**, **Google OAuth 2.0 & Role-Based Access Control (RBAC)**, **Timed Online MCQ Assessments**, **Study Proof Submissions & Verification**, **Academic Doubt Moderation**, and **Automated Learner Classification** for 180 students across Sections A, B, and C.
+A complete, full-stack Academic Management & Student Learning Performance Analysis System built for VTU V Semester B.E. CSE featuring a **White & Gradient Pink Academic UI**, **Three Dedicated Portals (Admin, Lecturer, Student)**, **Individual Login Accounts with Salted PBKDF2 Password Hashing & JWT Sessions**, **1-Click Direct Portal Access (`Student`, `Teacher`, `Admin`)**, **Integrated BCS501 Study PDFs**, **Mon–Sat Weekly Timetable**, **Subject-Specific Online MCQ Tests**, **Subject-Wise Attendance Management**, **Study Proof Verification & Resubmission**, and **Automated Learner Classification** for 180+ students across Sections A, B, and C.
+
+- **Live Frontend**: [https://student-mini-project.vercel.app](https://student-mini-project.vercel.app)
+- **Live Backend API**: [https://student-mini-project-llpm.onrender.com](https://student-mini-project-llpm.onrender.com)
 
 ---
 
-## 🎨 Premium Authentication System (VaultCash Theme)
+## 🎨 UI/UX & Authentication System
 
-The authentication system is completely redesigned with a commercial-grade dark aesthetic:
-* **Dark Navy & Black Palette**: High-contrast modern dark layout (`slate-950` with radial lighting and glassmorphism).
-* **Electric Blue Action Elements**: Glowing gradient primary buttons (`#2563eb` & `#3b82f6`) with smooth animations and transitions.
-* **Welcome Screen (`/welcome`)**: Project branding, "Track Your Learning. Improve Your Future." tagline, 3D academic intelligence stats card, and 1-click role previews.
-* **Login Screen (`/login`)**: Email & password inputs, password visibility toggle, Remember Me checkbox (30-day token), Google OAuth button, and 1-Click Fast Evaluator access.
-* **Registration Screen (`/register`)**: Student & Lecturer account registration, USN and Section selector, real-time password strength meter, duplicate email prevention. Admin self-registration is strictly blocked.
-* **Password Recovery (`/forgot-password` & `/reset-password`)**: Time-limited 1-hour secure tokens saved on database `users` table, with direct preview links for instant demo evaluation.
+* **White & Gradient Pink Academic Design**: Clean light workspace aesthetic (`bg-white`, `pink-50/90`, `rose-500` gradient accents, `rounded-2xl` cards, custom searchable dropdowns via `CustomSelect.jsx`, and role profile menu via `ProfileDropdown.jsx`).
+* **Welcome Screen (`/welcome`)**: Project branding, "Track Your Learning. Improve Your Future." tagline, and portal entry actions.
+* **Login Screen (`/login`)**: Email & password inputs, password visibility toggle, Remember Me checkbox (30-day token), Google sign-in option, and **1-Click Direct Portal Access** buttons for **Student**, **Teacher**, and **Admin**.
+* **Registration Screen (`/register`)**: Student & Lecturer account registration with USN, Section selector, password strength indicator, and duplicate email prevention (Admin self-registration blocked).
+* **Password Recovery (`/forgot-password` & `/reset-password`)**: Time-limited 1-hour secure reset tokens stored on the `users` table.
 
 ### 🔑 Authentication API Endpoints
 
@@ -74,51 +75,37 @@ flowchart TD
 
 ## 🌟 Key Upgrades & Features
 
-### 1. 🔐 Google Login & Role-Based Authentication
-* **Google OAuth 2.0 Integration**: Sign in with institutional accounts (`@studentmetrics.edu`).
-* **1-Click Development/Demo Role Access**: Switch instantly between **Admin** (`Dr. S. K. Sharma`), **Lecturer** (`Prof. Alan Turing`), and **Student** (`Aarav Sharma - USN: 1MS21CS001`) without manual signup.
-* **Role-Based Access Control (RBAC)**: Protected routes (`ProtectedRoute.jsx`) ensure students cannot access admin/faculty tools, and student report cards are strictly private.
+### 1. 🔐 Authentication & Individual Accounts
+* **Individual Logins for Every User**: Single primary Admin, 6 seeded Faculty accounts scoped to their assigned subjects/sections, and individual student logins (`<usn.lower()>@studentmetrics.edu`) preventing cross-student data leaks.
+* **1-Click Direct Portal Access (`/login`)**: Switch immediately into **Student**, **Teacher**, or **Admin** dashboards right from the login card via `/api/auth/demo-login`.
+* **Role-Based Access Control (RBAC)**: Protected routes (`ProtectedRoute.jsx`) and server-side dependency checks (`require_roles`) isolate Admin, Lecturer, and Student endpoints.
 
 ---
 
 ### 2. 🛡️ Admin Portal (`/admin`)
-* **Executive Oversight Dashboard**: Institutional analytics across all 180 students (class average, attendance percentage, pending faculty approvals, open doubts, submitted study proofs).
-* **Faculty Verification & Assignments**: Review registered lecturers, approve/reject access, and assign subjects and sections.
-* **Section Management**: Compare Section A (60 students), Section B (60 students), and Section C (60 students) with individual student metrics and cross-sectional averages.
-* **Doubts Moderation & Academic Material Publishing**: Moderate inquiries and publish official curriculum materials.
+* **Executive Oversight Dashboard**: Institutional KPIs across 180+ students, learner classification counts, average attendance, pending verifications, and doubts.
+* **1-Click Lecturer Profile & Assignments**: Inspect faculty profiles (`GET /api/admin/lecturers/{id}`), verify/activate lecturers, and manage subject/section allocations.
+* **Master Mon–Sat Timetable Management**: Full CRUD management of Period 1–6, Morning Break, and Lunch Break slots across sections.
+* **Institution-Wide Attendance & Study Materials**: View section/subject attendance analytics and manage all uploaded PDFs, textbooks, and notes.
 
 ---
 
 ### 3. 👨‍🏫 Lecturer Portal (`/lecturer`)
-* **Clickable Learner Category Cards**:
-  * 🟢 **Fast Learners Card**: Filters students with cumulative average $\ge 75\%$.
-  * 🔵 **Average Learners Card**: Filters students with cumulative average between $50\%$ and $74\%$.
-  * 🔴 **Slow Learners Card**: Filters students with cumulative average $< 50\%$.
-* **Sortable Student Management Table**:
-  * Opens upon clicking any card: includes **Rank, USN, Student Name, Section, Attendance %, Overall Average %, Trend, Strongest Subject, Focus Subject**, and a **"View Report"** button.
-  * Search by Name or USN.
-  * Filter by Section (A, B, C).
-  * Sort by marks or attendance.
-  * **Export filtered list as CSV**.
-* **Marks Evaluation Grid**: Enter/update marks out of 100 for Test 1, Test 2, Test 3, and Test 4 across all 5 subjects with automated real-time recalculation of learner categories.
-* **Study Proof Verification Desk**: Inspect student study logs and evidence, record review status (**Verified**, **Rejected**, or **Resubmission Required**), and provide constructive feedback notes.
-* **Academic Doubt Resolution**: Answer student subject questions in organized discussion threads and mark issues as resolved.
-* **Online MCQ Assessment Creator**: Create custom online tests with timers, questions, options, point values, and educational explanations.
+* **Assigned-Subject Scoping**: Faculty manage only their assigned VTU subjects (`BCS501`, `BCS502`, `BCS503`, `BCSL504`, `BRMK557`, `BCS508`, `BCS515x`, `BCS586`) and sections.
+* **Student Attendance Management**: Record daily **Present**, **Absent**, and **On Duty** statuses with duplicate session protection (`409 Conflict`), automatic student attendance recalculation, and Daily/Weekly/Monthly views.
+* **Marks & Learner Classification**: Clickable Fast ($\ge 75\%$), Average ($50\%\text{–}74\%$), and Slow ($<50\%$) learner cohorts with search and CSV export.
+* **Study Proof Verification Desk**: Inline PDF/image preview modal (`PdfPreviewModal`), mandatory rejection reason validation, and approval credit updates.
+* **Subject-Specific Online MCQ Tests & Study Materials**: Publish tests per assigned subject and upload/update/delete module PDFs.
 
 ---
 
 ### 4. 🎓 Student Portal (`/student`)
-* **Personalized Dashboard**: View personal learner category, attendance tracking, test performance, and weak subject alerts.
-* **Interactive Timed MCQ Tests**:
-  * Live countdown timer with auto-submit on expiration.
-  * Question navigator palette and clean radio selections.
-  * Instant auto-grading with score percentage, pass/fail badge, and complete question breakdown with faculty explanations.
-* **Upload Study Proofs**: Upload homework photos or PDFs, log study duration in minutes, and receive verified credit with lecturer feedback.
-* **Recommended Study Materials**: Automated curriculum materials tailored to learner level (remedial guides for Slow Learners, standard notes for Average Learners, advanced exercises for Fast Learners).
-* **Previous Year Question Papers**: Download past exam papers filterable by academic year and subject.
-* **Weekly Section Timetable**: View lecture schedules, room numbers, and faculty assignments for your section.
-* **Ask Faculty Doubts**: Submit academic questions and view faculty replies.
-* **Official Private Report Card**: Print-ready formal academic transcript with department headers, complete marks breakdown, and personalized improvement suggestions.
+* **Recommended Study Materials & Integrated BCS501 PDFs**: View inline and download official **BCS501 Module 1–3 Notes & Pressman Textbook PDFs** plus VTU subject notes filtered by Subject, Module, Material Type, and search query.
+* **Weekly Timetable (Mon–Sat)**: Responsive color-coded timetable grid with Morning Break and Lunch periods.
+* **Subject Attendance Tracker**: Daily, Weekly, and Monthly subject-wise attendance stats with `<75%` low-attendance warnings.
+* **Subject-Specific Online MCQ Tests**: Strict single-subject tests with live countdown timer, automatic grading (score, %, correct/incorrect counts), and multi-attempt history.
+* **Study Proofs Upload & Resubmission**: Upload handwritten notes/PDFs, track `Pending`/`Verified`/`Rejected` statuses with lecturer feedback, and edit & resubmit rejected proofs.
+* **Official Private Report Card**: Print-ready academic transcript and faculty doubt threads.
 
 ---
 

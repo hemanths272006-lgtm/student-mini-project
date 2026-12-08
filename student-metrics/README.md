@@ -1,11 +1,12 @@
 # Student Learning Performance Analysis System — Full Stack Application
 
-This directory contains the core source code for the **Student Learning Performance Analysis System**:
+This directory contains the core source code and deployment config for the **Student Learning Performance Analysis System** (VTU V Semester B.E. CSE):
 
-- **`backend/`**: FastAPI Python server, SQLAlchemy models, SQLite database, algorithms, and portal endpoints.
-- **`frontend/`**: React 18, Vite, Tailwind CSS, Recharts, and Role-Based Access Control portal layouts.
+- **`backend/`**: FastAPI Python server, SQLAlchemy 2.0 models (PostgreSQL / SQLite fallback), PBKDF2 authentication & RBAC, persistent study PDFs (`uploads/materials/`, `uploads/papers/`), Mon–Sat timetable, attendance tracking, subject-specific online MCQ tests, and analytics endpoints.
+- **`frontend/`**: React 18, Vite, Tailwind CSS (White & Gradient Pink theme), Recharts, custom searchable dropdowns (`CustomSelect`), PDF viewer (`PdfPreviewModal`), and Role-Based Access Control layouts across Admin, Lecturer, and Student portals.
+- **1-Click Portal Access (`/login`)**: Direct login buttons for **Student**, **Teacher**, and **Admin** alongside standard email/password authentication.
 
-Please refer to the root [README.md](../../README.md) for full project architecture diagrams, role features, academic formulas, and 1-click startup guides.
+Please refer to the root [README.md](../README.md) for architecture diagrams, credentials, and live URLs.
 
 ---
 
