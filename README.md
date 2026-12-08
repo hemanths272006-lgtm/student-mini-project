@@ -48,25 +48,25 @@ flowchart TD
     subgraph AdminPortal["1. Admin Portal"]
         A1["Executive Academic Dashboard & Institutional KPIs"]
         A2["Faculty Verification & Subject/Section Assignments"]
-        A3["Section A, B, C (60 Students Each) Deep Dive"]
-        A4["Academic Doubt Moderation & Material Management"]
+        A3["Section A, B, C & Institution-Wide Attendance"]
+        A4["Master Mon-Sat Timetable & Study Material Manager"]
     end
 
     subgraph LecturerPortal["2. Lecturer Portal"]
         L1["Clickable Fast, Average, Slow Category Cards"]
-        L2["Complete Sortable Student Table with Search & CSV Export"]
-        L3["Continuous Assessment Marks Evaluation (Tests 1-4)"]
-        L4["Verify Study Proofs (Verified / Rejected / Resubmission Required)"]
-        L5["Answer Academic Doubts & Discussion Threads"]
-        L6["Create Timed Online MCQ Tests with Custom Questions"]
+        L2["Sortable Student Analytics Table & CSV Export"]
+        L3["Continuous Assessment Marks & Subject Attendance"]
+        L4["Verify Study Proofs with Inline Preview & Feedback"]
+        L5["Publish Subject-Specific Online MCQ Tests"]
+        L6["Upload & Manage Subject Study PDFs + Teaching Timetable"]
     end
 
     subgraph StudentPortal["3. Student Portal"]
-        S1["Personalized Dashboard & Category Progress Badge"]
-        S2["Timed Online MCQ Tests with Automated Instant Scoring"]
-        S3["Upload Study Proofs (Photos/PDFs) & Track Faculty Notes"]
-        S4["Targeted Study Materials & Previous Year Question Papers"]
-        S5["Section Lecture Timetable & Ask Faculty Doubts"]
+        S1["Personalized Dashboard & Low-Attendance Warnings"]
+        S2["Subject-Specific Online MCQ Tests & Attempt History"]
+        S3["Upload & Resubmit Study Proofs (Photos/PDFs)"]
+        S4["Module Study PDFs (Direct Preview/Download) & VTU PYQs"]
+        S5["Mon-Sat Weekly Timetable & Subject Attendance"]
         S6["Official Private Report Card (Print-Ready)"]
     end
 ```
@@ -83,7 +83,7 @@ flowchart TD
 ---
 
 ### 2. 🛡️ Admin Portal (`/admin`)
-* **Executive Oversight Dashboard**: Institutional KPIs across 180+ students, learner classification counts, average attendance, pending verifications, and doubts.
+* **Executive Oversight Dashboard**: Institutional KPIs across 180+ students, learner classification counts, average attendance, and pending proof/lecturer verifications.
 * **1-Click Lecturer Profile & Assignments**: Inspect faculty profiles (`GET /api/admin/lecturers/{id}`), verify/activate lecturers, and manage subject/section allocations.
 * **Master Mon–Sat Timetable Management**: Full CRUD management of Period 1–6, Morning Break, and Lunch Break slots across sections.
 * **Institution-Wide Attendance & Study Materials**: View section/subject attendance analytics and manage all uploaded PDFs, textbooks, and notes.
@@ -100,7 +100,7 @@ flowchart TD
 ---
 
 ### 4. 🎓 Student Portal (`/student`)
-* **Recommended Study Materials & Integrated BCS501 PDFs**: View inline and download official **BCS501 Module 1–3 Notes & Pressman Textbook PDFs** plus VTU subject notes filtered by Subject, Module, Material Type, and search query.
+* **Recommended Study Materials & Direct PDF Streaming**: Preview inline and download all **6 BCS501 Module 1–3 Notes & Pressman Textbook PDFs**, **27 VTUAdda Module 1–5 & Complete Notes PDFs** across VTU Sem-5 subjects (streamed directly via `/api/materials/{id}/file` with zero external login prompts), and **10 authentic VTU 2025/2024 Previous Year Question Papers** (`/api/papers/{id}/file`), filterable by Subject, Module, Material Type, and Search query.
 * **Weekly Timetable (Mon–Sat)**: Responsive color-coded timetable grid with Morning Break and Lunch periods.
 * **Subject Attendance Tracker**: Daily, Weekly, and Monthly subject-wise attendance stats with `<75%` low-attendance warnings.
 * **Subject-Specific Online MCQ Tests**: Strict single-subject tests with live countdown timer, automatic grading (score, %, correct/incorrect counts), and multi-attempt history.
@@ -181,7 +181,7 @@ npm.cmd run dev
 | **Lecturer** | `vikram.hegde@studentmetrics.edu` | `lecturer123` | `/lecturer` (Faculty of CS) |
 | **Student** | `aarav.sharma@studentmetrics.edu` | `student123` | `/student` (USN: 1MS24CS001, Sec A) |
 
-*You can also register a brand new Student or Lecturer account on the `/register` page or click any of the 1-Click Fast Evaluator badges directly on the login screen.*
+*You can also register a brand new Student or Lecturer account on `/register` or use the **1-Click Direct Portal Access** buttons (**Student**, **Teacher**, **Admin**) directly on the `/login` page.*
 
 ---
 
@@ -193,41 +193,52 @@ student-mini-project/
 ├── run_backend.bat                  # 1-Click start backend
 ├── run_frontend.bat                 # 1-Click start frontend
 ├── push_to_student_mini_project.bat # 1-Click sync to GitHub
-├── .gitignore                       # Excludes env, uploads, and non-code docs
+├── .gitignore                       # Preserves committed PDFs & dist builds
 ├── README.md                        # Master project documentation
 └── student-metrics/
     ├── backend/
-    │   ├── main.py                  # FastAPI app & routes initialization
-    │   ├── models.py                # SQLAlchemy DB models (Students, Users, Tests, Doubts, Proofs)
-    │   ├── schemas.py               # Pydantic v2 validation models
-    │   ├── auth.py                  # JWT tokens & role verification
+    │   ├── main.py                  # FastAPI app, auto-migrations & direct PDF streaming proxy
+    │   ├── material_utils.py        # Safe upload paths, metadata & canonical filenames
+    │   ├── models.py                # SQLAlchemy DB models (Users, Students, Attendance, Timetable, Tests, Materials, Proofs)
+    │   ├── schemas.py               # Pydantic v2 validation schemas
+    │   ├── auth.py                  # PBKDF2 hashing, JWT tokens & role verification
     │   ├── analysis.py              # Learner classification & trend calculation algorithms
-    │   ├── seed_portals.py          # Safe database initial seeding
-    │   ├── database.py              # SQLite engine & session setup
+    │   ├── seed_portals.py          # Idempotent VTU V-Sem & portal seeding
+    │   ├── database.py              # PostgreSQL (Supabase) + resilient SQLite fallback
+    │   ├── uploads/
+    │   │   ├── materials/           # Integrated BCS501 & VTU module PDFs
+    │   │   ├── papers/              # 10 authentic VTU 2025/2024 Previous Year Question Papers
+    │   │   └── proofs/              # Student study proof uploads
     │   └── routers/
-    │       ├── auth_routes.py       # Login & OAuth endpoints
-    │       ├── admin_routes.py      # Admin portal endpoints
-    │       ├── lecturer_routes.py   # Lecturer portal endpoints
-    │       └── student_routes.py    # Student portal endpoints
+    │       ├── auth_routes.py       # Login, register, demo-login & password reset
+    │       ├── admin_routes.py      # Admin portal, timetable, attendance & lecturer profile APIs
+    │       ├── lecturer_routes.py   # Lecturer portal, marks, attendance, proofs, materials & tests APIs
+    │       └── student_routes.py    # Student portal, attendance, tests, materials, papers & proofs APIs
     └── frontend/
         ├── index.html
         ├── vite.config.js
         └── src/
             ├── App.jsx              # Main router with ProtectedRoute guards
             ├── context/
-            │   └── AuthContext.jsx  # Authentication context & demo roles
+            │   └── AuthContext.jsx  # Authentication context & 1-click portal login
             ├── components/
-            │   ├── AdminLayout.jsx   # Admin sidebar & header layout
-            │   ├── LecturerLayout.jsx# Lecturer sidebar & header layout
-            │   ├── StudentLayout.jsx # Student sidebar & header layout
-            │   └── ProtectedRoute.jsx# Role-Based Access Control gatekeeper
+            │   ├── AdminLayout.jsx  # Admin collapsible sidebar & header layout
+            │   ├── LecturerLayout.jsx # Lecturer collapsible sidebar & header layout
+            │   ├── StudentLayout.jsx# Student collapsible sidebar & header layout
+            │   ├── CustomSelect.jsx # Accessible searchable custom dropdown
+            │   ├── PdfPreviewModal.jsx # Inline PDF & image viewer modal
+            │   ├── ProfileDropdown.jsx # Role badge, profile & sign-out menu
+            │   ├── TimetableGrid.jsx# Responsive Mon–Sat college timetable grid
+            │   └── ProtectedRoute.jsx # Role-Based Access Control gatekeeper
             ├── pages/
-            │   ├── LoginPage.jsx    # Google Sign-In & 1-Click Role selector
-            │   ├── admin/           # Admin Dashboard, Lecturers, Sections, Doubts, Materials
-            │   ├── lecturer/        # Lecturer Dashboard, Clickable Classification, Marks, Proofs, Tests
-            │   └── student/         # Student Dashboard, Online MCQ Tests, Proofs, Timetable, Doubts, Report Card
+            │   ├── WelcomePage.jsx  # White & gradient pink landing page
+            │   ├── LoginPage.jsx    # Email/password login + 1-Click Student/Teacher/Admin buttons
+            │   ├── RegisterPage.jsx # Student/Lecturer self-registration
+            │   ├── admin/           # AdminDashboard, Lecturers, Sections, Attendance, Timetable, Materials
+            │   ├── lecturer/        # LecturerDashboard, Attendance, Timetable, Tests, Materials, Proofs, Classification, Marks
+            │   └── student/         # StudentDashboard, Attendance, Timetable, Tests, Materials, Proofs, QuestionPapers, ReportCard
             └── services/
-                └── api.js           # Axios API service client
+                └── api.js           # Axios API client & direct file URL helpers
 ```
 
 ---

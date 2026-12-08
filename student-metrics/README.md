@@ -2,7 +2,7 @@
 
 This directory contains the core source code and deployment config for the **Student Learning Performance Analysis System** (VTU V Semester B.E. CSE):
 
-- **`backend/`**: FastAPI Python server, SQLAlchemy 2.0 models (PostgreSQL / SQLite fallback), PBKDF2 authentication & RBAC, persistent study PDFs (`uploads/materials/`, `uploads/papers/`), Mon–Sat timetable, attendance tracking, subject-specific online MCQ tests, and analytics endpoints.
+- **`backend/`**: FastAPI Python server, SQLAlchemy 2.0 models (PostgreSQL / SQLite fallback), PBKDF2 authentication & RBAC, persistent study PDFs (`uploads/materials/`, `uploads/papers/`), direct PDF streaming proxy (`/api/materials/{id}/file`, `/api/papers/{id}/file`), Mon–Sat timetable, attendance tracking, subject-specific online MCQ tests, and analytics endpoints.
 - **`frontend/`**: React 18, Vite, Tailwind CSS (White & Gradient Pink theme), Recharts, custom searchable dropdowns (`CustomSelect`), PDF viewer (`PdfPreviewModal`), and Role-Based Access Control layouts across Admin, Lecturer, and Student portals.
 - **1-Click Portal Access (`/login`)**: Direct login buttons for **Student**, **Teacher**, and **Admin** alongside standard email/password authentication.
 
