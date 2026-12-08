@@ -8,11 +8,13 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  AlertCircle
+  AlertCircle,
+  BookOpen,
+  ShieldCheck
 } from 'lucide-react';
 
 export const LoginPage = () => {
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle, loginWithDemo } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -21,6 +23,7 @@ export const LoginPage = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [quickRoleLoading, setQuickRoleLoading] = useState(null);
   const [error, setError] = useState(null);
 
   const redirectByRole = (role) => {
@@ -69,6 +72,23 @@ export const LoginPage = () => {
       setError('Google Sign-In failed. Please sign in with your registered email and password.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleDirectPortalAccess = async (portalRole) => {
+    setQuickRoleLoading(portalRole);
+    setError(null);
+    try {
+      const targetUser = await loginWithDemo(portalRole);
+      if (targetUser.role === 'admin') navigate('/admin', { replace: true });
+      else if (targetUser.role === 'lecturer') navigate('/lecturer', { replace: true });
+      else navigate('/student', { replace: true });
+    } catch (err) {
+      console.error(err);
+      const detail = err.response?.data?.detail;
+      setError(detail || `Unable to open ${portalRole} portal right now.`);
+    } finally {
+      setQuickRoleLoading(null);
     }
   };
 
@@ -214,7 +234,7 @@ export const LoginPage = () => {
           <button
             type="button"
             onClick={handleGoogleLogin}
-            disabled={isLoading}
+            disabled={isLoading || Boolean(quickRoleLoading)}
             className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-pink-50/70 border border-pink-200 hover:border-pink-300 text-slate-700 hover:text-rose-700 font-medium text-xs flex items-center justify-center gap-3 transition-all shadow-xs"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -237,6 +257,66 @@ export const LoginPage = () => {
             </svg>
             <span>Continue with Google</span>
           </button>
+
+          {/* 1-Click Direct Portal Access */}
+          <div className="mt-6 pt-5 border-t border-pink-100">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center mb-3">
+              1-Click Direct Portal Access
+            </p>
+            <div className="grid grid-cols-3 gap-2.5">
+              {[
+                {
+                  role: 'student',
+                  label: 'Student',
+                  sub: 'Learner',
+                  icon: GraduationCap,
+                  gradient: 'from-pink-500 to-rose-500',
+                },
+                {
+                  role: 'lecturer',
+                  label: 'Teacher',
+                  sub: 'Faculty',
+                  icon: BookOpen,
+                  gradient: 'from-rose-500 to-pink-600',
+                },
+                {
+                  role: 'admin',
+                  label: 'Admin',
+                  sub: 'Control',
+                  icon: ShieldCheck,
+                  gradient: 'from-pink-600 to-rose-600',
+                },
+              ].map((portal) => {
+                const Icon = portal.icon;
+                const busy = quickRoleLoading === portal.role;
+                return (
+                  <button
+                    key={portal.role}
+                    type="button"
+                    onClick={() => handleDirectPortalAccess(portal.role)}
+                    disabled={isLoading || Boolean(quickRoleLoading)}
+                    className="group flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-gradient-to-b from-white to-pink-50/70 hover:from-pink-50 hover:to-rose-50 border border-pink-200/80 hover:border-pink-400 shadow-xs hover:shadow-md hover:shadow-pink-500/10 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl bg-gradient-to-tr ${portal.gradient} flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform`}
+                    >
+                      {busy ? (
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <Icon className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="text-center leading-tight">
+                      <div className="text-xs font-bold text-slate-800 group-hover:text-rose-700">
+                        {portal.label}
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-medium">{portal.sub}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
         </div>
 
