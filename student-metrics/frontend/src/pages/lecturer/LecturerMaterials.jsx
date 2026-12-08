@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  LecturerService, UploadService, getMaterialFileUrl, resolveFileUrl
+  LecturerService, UploadService, getMaterialFileUrl, resolveExternalPdfUrls
 } from '../../services/api';
 import {
   BookOpen, Plus, Eye, Download, CheckCircle2, AlertCircle, Pencil, Trash2, X, Layers, UploadCloud,
@@ -25,6 +25,7 @@ const MODULE_OPTIONS = [
   { value: 'Module 3', label: 'Module 3' },
   { value: 'Module 4', label: 'Module 4' },
   { value: 'Module 5', label: 'Module 5' },
+  { value: 'Complete Notes', label: 'Complete Notes' },
   { value: 'General', label: 'General Reference' },
 ];
 
@@ -274,8 +275,9 @@ export const LecturerMaterials = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredMaterials.map((m) => {
             const isInternal = m.file_url && m.file_url.startsWith('/uploads/');
-            const viewHref = isInternal ? getMaterialFileUrl(m.id, false) : resolveFileUrl(m.file_url);
-            const downloadHref = isInternal ? getMaterialFileUrl(m.id, true) : resolveFileUrl(m.file_url);
+            const extUrls = !isInternal ? resolveExternalPdfUrls(m.file_url) : null;
+            const viewHref = isInternal ? getMaterialFileUrl(m.id, false) : extUrls.previewUrl;
+            const downloadHref = isInternal ? getMaterialFileUrl(m.id, true) : extUrls.downloadUrl;
 
             return (
               <div

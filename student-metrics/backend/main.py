@@ -54,13 +54,17 @@ def init_db_and_seed():
             "(SELECT count(*) FROM timetables WHERE day_of_week = 'Saturday' AND slot_type = 'Lecture'), "
             "(SELECT count(*) FROM timetables WHERE slot_type = 'Break'), "
             "(SELECT count(*) FROM online_tests), "
-            "(SELECT count(*) FROM attendance_records)"
+            "(SELECT count(*) FROM attendance_records), "
+            "(SELECT count(*) FROM previous_year_papers WHERE file_url = '/uploads/papers/JAN_2025_BCS501.pdf'), "
+            "(SELECT count(*) FROM study_materials WHERE file_url LIKE '%drive.google.com%'), "
+            "(SELECT count(*) FROM previous_year_papers WHERE file_url LIKE '%cs_202%' OR file_url LIKE '%example.com%' OR file_url LIKE '%bcs501_2025%')"
         )).first()
         if (
             row and row[0] >= 1 and row[1] >= len(SUBJECT_DEFAULTS) and row[2] >= 180
             and row[3] == 0 and row[4] >= row[2] * row[1] * len(ASSESSMENT_DEFAULTS)
             and row[5] > 0 and row[6] == 0 and row[7] >= 1 and row[8] >= 1
             and row[9] >= 1 and row[10] >= 5 and row[11] >= 1
+            and row[12] >= 1 and row[13] >= 10 and row[14] == 0
         ):
             print(f"Database already initialized ({row[2]} students, {row[1]} subjects, {row[4]} marks, {row[11]} attendance). Fast startup complete.")
             return

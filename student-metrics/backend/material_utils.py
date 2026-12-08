@@ -44,6 +44,8 @@ def get_display_filename(file_url: Optional[str]) -> str:
         return "material.pdf"
     if file_url in CANONICAL_MATERIAL_FILENAMES:
         return CANONICAL_MATERIAL_FILENAMES[file_url]
+    if "drive.google.com/file/d/" in file_url:
+        return "VTUAdda_Resource.pdf"
     raw_name = os.path.basename(file_url.split("?")[0])
     # Strip 8- or 10-char hex prefix added by /api/upload if present (e.g. a1b2c3d4e5_notes.pdf)
     parts = raw_name.split("_", 1)
@@ -58,6 +60,14 @@ def get_file_metadata(file_url: Optional[str]) -> Dict[str, Any]:
     ext = os.path.splitext(display_name)[1].lstrip(".").upper()
     abs_path = resolve_upload_path(file_url)
     size_bytes = os.path.getsize(abs_path) if abs_path else 0
+    is_drive = bool(file_url and "drive.google.com/" in file_url)
+    if is_drive:
+        return {
+            "original_filename": "VTUAdda PDF",
+            "file_size": 0,
+            "file_size_label": "Cloud PDF",
+            "file_format": "PDF",
+        }
     if not abs_path and file_url and not file_url.startswith("/uploads/"):
         file_format = ext if ext in ("PDF", "PPT", "PPTX", "DOC", "DOCX") else "LINK"
     else:

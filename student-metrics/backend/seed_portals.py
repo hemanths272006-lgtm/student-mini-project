@@ -779,6 +779,169 @@ def ensure_vtu_upgrade_data(db: Session):
             "url": "/uploads/materials/BCS515x_Professional_Elective_Overview.pdf",
             "desc": "Professional Elective study notes on virtualization, container orchestration, CAP theorem, and distributed fault tolerance."
         },
+        # VTUAdda Sem-5 AIML & CSE Module 1-5 + Complete Notes Integration
+        {
+            "title": "BCS501 Module 4 Notes (VTUAdda): Architectural & Component Design",
+            "subj": se_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 4",
+            "url": "https://drive.google.com/file/d/1udAdiunrS9eJLwrVz0jXRCHYS2ZP98WZ/view?usp=drivesdk",
+            "desc": "VTUAdda BCS501 Module 4 lecture PDF covering software architecture styles, component-level design, and design patterns."
+        },
+        {
+            "title": "BCS501 Module 5 Notes (VTUAdda): Software Testing & Quality Management",
+            "subj": se_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 5",
+            "url": "https://drive.google.com/file/d/17tvA4FrZHGGxA9Rdm5-gMXLgZt3-u1jj/view?usp=drivesdk",
+            "desc": "VTUAdda BCS501 Module 5 lecture PDF covering software testing strategies, unit/integration testing, metrics, and project management."
+        },
+        {
+            "title": "BCS501 Complete Notes Compendium (VTUAdda 2022 Scheme)",
+            "subj": se_sub, "sec": "All", "cat": "All", "type": "Textbook", "module": "Complete Notes",
+            "url": "https://drive.google.com/file/d/1o0inQQgCoc7fUMvSbn4gETtC1221mSST/view?usp=drivesdk",
+            "desc": "Full 5-module consolidated VTUAdda textbook/notes compilation for BCS501 Software Engineering & Project Management."
+        },
+        {
+            "title": "BCS502 Module 1 Notes (VTUAdda): Physical & Data Link Layers",
+            "subj": cn_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 1",
+            "url": "https://drive.google.com/file/d/1bh8B4iIvqS2AtnKJED5t0jvA7OYk-wrg/view?usp=drivesdk",
+            "desc": "VTUAdda BCS502 Module 1 PDF covering network models, framing, error detection, and MAC sublayer protocols."
+        },
+        {
+            "title": "BCS502 Module 2 Notes (VTUAdda): Network Layer & IP Addressing",
+            "subj": cn_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 2",
+            "url": "https://drive.google.com/file/d/1XmMDI-bAdgsv4LpaHjh1Tb2wPbkirFQY/view?usp=drivesdk",
+            "desc": "VTUAdda BCS502 Module 2 PDF covering IPv4/IPv6 addressing, CIDR subnetting, NAT, and packet forwarding."
+        },
+        {
+            "title": "BCS502 Module 3 Notes (VTUAdda): Routing Algorithms & OSPF/BGP",
+            "subj": cn_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 3",
+            "url": "https://drive.google.com/file/d/1pJ5gnCCpC4AvN4i6FJrhOYldi4xgf3Mz/view?usp=drivesdk",
+            "desc": "VTUAdda BCS502 Module 3 PDF covering Distance Vector, Link State, OSPF, BGP, and multicast routing."
+        },
+        {
+            "title": "BCS502 Module 4 Notes (VTUAdda): Transport Layer, TCP & Congestion Control",
+            "subj": cn_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 4",
+            "url": "https://drive.google.com/file/d/1xqaXR3ngAa2vV-k0nr30d37WYT1p2LWa/view?usp=drivesdk",
+            "desc": "VTUAdda BCS502 Module 4 PDF covering UDP, TCP reliable transfer, flow control, and congestion control."
+        },
+        {
+            "title": "BCS502 Module 5 Notes (VTUAdda): Application Layer Protocols (HTTP, DNS, SMTP)",
+            "subj": cn_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 5",
+            "url": "https://drive.google.com/file/d/1Q6tiV37yNwhVqPpdBn6ZDA1dggtjJ-En/view?usp=drivesdk",
+            "desc": "VTUAdda BCS502 Module 5 PDF covering HTTP, FTP, SMTP, DNS, and socket application architectures."
+        },
+        {
+            "title": "BCS502 Complete Computer Networks Reference Notes (VTUAdda)",
+            "subj": cn_sub, "sec": "All", "cat": "All", "type": "Textbook", "module": "Complete Notes",
+            "url": "https://drive.google.com/file/d/1S1ppsx6pcVSVG53sb5tkhReAyfgRqomF/view?usp=drivesdk",
+            "desc": "Comprehensive consolidated BCS502 Computer Networks textbook & module notes compilation from VTUAdda."
+        },
+        {
+            "title": "BCS503 Module 1 Notes (VTUAdda): Finite Automata (DFA & NFA)",
+            "subj": toc_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 1",
+            "url": "https://drive.google.com/file/d/1mPkfWZ3pMTDH6YtnrTCiWI5ykJnpieNq/view?usp=drivesdk",
+            "desc": "VTUAdda BCS503 Module 1 PDF covering DFA, NFA, epsilon-NFA equivalence, and minimization."
+        },
+        {
+            "title": "BCS503 Module 2 Notes (VTUAdda): Regular Expressions & Pumping Lemma",
+            "subj": toc_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 2",
+            "url": "https://drive.google.com/file/d/1gYW1HxVIgXYaRCB-sqX9EB_p_e7YtmLO/view?usp=drivesdk",
+            "desc": "VTUAdda BCS503 Module 2 PDF covering regular languages, closure properties, and Pumping Lemma proofs."
+        },
+        {
+            "title": "BCS503 Module 3 Notes (VTUAdda): Context-Free Grammars & Parse Trees",
+            "subj": toc_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 3",
+            "url": "https://drive.google.com/file/d/1gy4SbtC3CgZ83mvD-dDMbjen8Ry3xwSw/view?usp=drivesdk",
+            "desc": "VTUAdda BCS503 Module 3 PDF covering CFG derivations, ambiguity removal, and Pushdown Automata."
+        },
+        {
+            "title": "BCS503 Module 4 Notes (VTUAdda): Normal Forms (CNF & GNF) & CFL Properties",
+            "subj": toc_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 4",
+            "url": "https://drive.google.com/file/d/1cI5_MPMsCfxxEy0c9qw8a1K0OP6YjadG/view?usp=drivesdk",
+            "desc": "VTUAdda BCS503 Module 4 PDF covering grammar simplification, Chomsky/Greibach Normal Forms, and CFL pumping lemma."
+        },
+        {
+            "title": "BCS503 Module 5 Notes (VTUAdda): Turing Machines & Undecidability",
+            "subj": toc_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 5",
+            "url": "https://drive.google.com/file/d/1PWO9aqQsuxYyIrmSd0SWXTK20BGWsh0P/view?usp=drivesdk",
+            "desc": "VTUAdda BCS503 Module 5 PDF covering Turing Machines, Church-Turing thesis, decidability, and halting problem."
+        },
+        {
+            "title": "BCS503 Full Theory of Computation Notes (VTUAdda)",
+            "subj": toc_sub, "sec": "All", "cat": "All", "type": "Textbook", "module": "Complete Notes",
+            "url": "https://drive.google.com/file/d/1RcD5xYP9IuQsYpNZHaM3xd5b3OPPfCCP/view?usp=drivesdk",
+            "desc": "Complete VTUAdda Theory of Computation (BCS503) notes and solved derivations compendium."
+        },
+        {
+            "title": "BRMK557 Module 1 Notes (VTUAdda): Foundations of Research",
+            "subj": rm_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 1",
+            "url": "https://drive.google.com/file/d/1-IiRTDQia62Qibtbz0Z6vhqTfrq82fkF/view?usp=drivesdk",
+            "desc": "VTUAdda BRMK557 Module 1 PDF covering engineering research objectives, literature review, and problem formulation."
+        },
+        {
+            "title": "BRMK557 Module 2 Notes (VTUAdda): Research Design & Ethics",
+            "subj": rm_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 2",
+            "url": "https://drive.google.com/file/d/1xZo5etGM1jMlYM6eyjMOC-oTGha4PLkp/view?usp=drivesdk",
+            "desc": "VTUAdda BRMK557 Module 2 PDF covering experimental design, plagiarism checks, and citation ethics."
+        },
+        {
+            "title": "BRMK557 Module 3 Notes (VTUAdda): Technical Writing & Patents",
+            "subj": rm_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 3",
+            "url": "https://drive.google.com/file/d/1i7g9I8CL_tJ7TV7PpcJMW7U3BkX2V00c/view?usp=drivesdk",
+            "desc": "VTUAdda BRMK557 Module 3 PDF covering manuscript structure, patent filing workflow, and prior art search."
+        },
+        {
+            "title": "BRMK557 Module 4 Notes (VTUAdda): Copyrights, Trademarks & IP Rights",
+            "subj": rm_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 4",
+            "url": "https://drive.google.com/file/d/1-RnaYKIRpEAM5KGUF1VvvtQd9mzHoY7M/view?usp=drivesdk",
+            "desc": "VTUAdda BRMK557 Module 4 PDF covering Indian Copyright Act, trademarks, industrial designs, and licensing."
+        },
+        {
+            "title": "BRMK557 Module 5 Notes (VTUAdda): Geographical Indications & Trade Secrets",
+            "subj": rm_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 5",
+            "url": "https://drive.google.com/file/d/1kf-fzZy1J6k4_iCMapvipK7U7lhuW6FK/view?usp=drivesdk",
+            "desc": "VTUAdda BRMK557 Module 5 PDF covering GI registration, plant varieties, trade secrets, and IP commercialization."
+        },
+        {
+            "title": "BRMK557 Complete Research Methodology & IPR Notes (VTUAdda)",
+            "subj": rm_sub, "sec": "All", "cat": "All", "type": "Textbook", "module": "Complete Notes",
+            "url": "https://drive.google.com/file/d/1dpPdN0SB4EOHvvQESRKEPTNRN1VqEyWA/view?usp=drivesdk",
+            "desc": "Full 5-module BRMK557 Research Methodology & IPR textbook/notes PDF from VTUAdda."
+        },
+        {
+            "title": "BAI515A Module 1 Notes (VTUAdda): Image Processing & Computer Vision",
+            "subj": pec_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 1",
+            "url": "https://drive.google.com/file/d/1rpsYH-EQ1A4wIsowssfPruvwTsRtArzT/view?usp=drive_link",
+            "desc": "VTUAdda AIML Elective BAI515A (Computer Vision) Module 1 lecture PDF covering pixel transforms & filtering."
+        },
+        {
+            "title": "BAI515A Module 2 Notes (VTUAdda): Feature Detection & Edges",
+            "subj": pec_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 2",
+            "url": "https://drive.google.com/file/d/1bKVh3IOmDw3JLsMzZyur-_RD2ZD3F6NS/view?usp=drive_link",
+            "desc": "VTUAdda AIML Elective BAI515A Module 2 lecture PDF covering Harris corners, SIFT, and Canny edge detection."
+        },
+        {
+            "title": "BAI515A Module 3 Notes (VTUAdda): Segmentation & Morphological Ops",
+            "subj": pec_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 3",
+            "url": "https://drive.google.com/file/d/1Pu-UB40MGdcAercpqPIISqYimmxeESkh/view?usp=drive_link",
+            "desc": "VTUAdda AIML Elective BAI515A Module 3 PDF covering region growing, watershed, and K-means clustering."
+        },
+        {
+            "title": "BAI515A Module 4 Notes (VTUAdda): Object Recognition & Deep CNNs",
+            "subj": pec_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 4",
+            "url": "https://drive.google.com/file/d/1d89AEMurZ0kYBQOl45gw-R231mZDnHmS/view?usp=drive_link",
+            "desc": "VTUAdda AIML Elective BAI515A Module 4 PDF covering classifiers, convolutional architectures, and detection."
+        },
+        {
+            "title": "BAI515A Module 5 Notes (VTUAdda): Motion Estimation & 3D Vision",
+            "subj": pec_sub, "sec": "All", "cat": "All", "type": "Notes", "module": "Module 5",
+            "url": "https://drive.google.com/file/d/1DbrzWcOHrLBgaWUqotYCmohasp9eRc2a/view?usp=drive_link",
+            "desc": "VTUAdda AIML Elective BAI515A Module 5 PDF covering optical flow, stereo geometry, and tracking."
+        },
+        {
+            "title": "BAIL504 Data Visualization Lab Reference Manual (VTUAdda)",
+            "subj": wt_sub, "sec": "All", "cat": "All", "type": "Study Schedule", "module": "Module 2",
+            "url": "https://drive.google.com/file/d/1p9nVEERNlBucDIQqOlcwLsHOhpMUOJCJ/view?usp=drivesdk",
+            "desc": "VTUAdda Sem-5 AIML Laboratory reference guide for plotting, charts, and interactive visualizations."
+        },
     ]
 
     existing_mat_urls = {m[0] for m in db.query(StudyMaterial.file_url).all()}
@@ -802,14 +965,61 @@ def ensure_vtu_upgrade_data(db: Session):
     if added_mats > 0:
         db.commit()
 
-    # Fix question paper URLs if pointing to example.com
-    papers_updated = False
-    for paper in db.query(PreviousYearPaper).all():
-        if paper.file_url and paper.file_url.startswith("https://example.com/papers/"):
-            fname = paper.file_url.rsplit("/", 1)[-1]
-            paper.file_url = f"/uploads/papers/{fname}"
-            papers_updated = True
-    if papers_updated:
+    # Upgrade Previous Year Question Papers to authentic VTU 2025/2024 PDFs from VTUAdda
+    real_papers_catalog = [
+        {"title": "BCS501 Software Engineering & Project Management - Jan 2025 VTU Paper", "subj": se_sub, "year": "2025", "url": "/uploads/papers/JAN_2025_BCS501.pdf"},
+        {"title": "BCS501 Software Engineering & Project Management - July 2025 VTU Paper", "subj": se_sub, "year": "2025", "url": "/uploads/papers/JULY_2025_BCS501.pdf"},
+        {"title": "BCS502 Computer Networks - Jan 2025 VTU Paper", "subj": cn_sub, "year": "2025", "url": "/uploads/papers/JAN_2025_BCS502.pdf"},
+        {"title": "BCS502 Computer Networks - July 2025 VTU Paper", "subj": cn_sub, "year": "2025", "url": "/uploads/papers/JULY_2025_BCS502.pdf"},
+        {"title": "BCS503 Theory of Computation - Jan 2025 VTU Paper", "subj": toc_sub, "year": "2025", "url": "/uploads/papers/JAN_2025_BCS503.pdf"},
+        {"title": "BCS503 Theory of Computation - July 2025 VTU Paper", "subj": toc_sub, "year": "2025", "url": "/uploads/papers/JULY_2025_BCS503.pdf"},
+        {"title": "BRMK557 Research Methodology and IPR - VTU Question Paper", "subj": rm_sub, "year": "2024", "url": "/uploads/papers/BRMK557_VTU_PYQ.pdf"},
+        {"title": "BCS508 Environmental Studies and E-Waste Management - Jan 2025 VTU Paper", "subj": es_sub, "year": "2025", "url": "/uploads/papers/JAN_2025_BCS508.pdf"},
+        {"title": "BCS508 Environmental Studies and E-Waste Management - July 2025 VTU Paper", "subj": es_sub, "year": "2025", "url": "/uploads/papers/JULY_2025_BCS508.pdf"},
+        {"title": "BAI515A Computer Vision (Professional Elective) - Jan 2025 VTU Paper", "subj": pec_sub, "year": "2025", "url": "/uploads/papers/BAI515A_JAN_2025_Computer_Vision.pdf"},
+    ]
+    stub_urls = {
+        "https://example.com/papers/bcs501_2025.pdf",
+        "https://example.com/papers/bcs502_2025.pdf",
+        "https://example.com/papers/bcs503_2025.pdf",
+        "https://example.com/papers/brmk557_2024.pdf",
+        "https://example.com/papers/bcs508_2024.pdf",
+        "https://example.com/papers/bcs515x_2025.pdf",
+        "/uploads/papers/bcs501_2025.pdf",
+        "/uploads/papers/bcs502_2025.pdf",
+        "/uploads/papers/bcs503_2025.pdf",
+        "/uploads/papers/brmk557_2024.pdf",
+        "/uploads/papers/bcs508_2024.pdf",
+        "/uploads/papers/bcs515x_2025.pdf",
+        "/uploads/papers/cs_2025.pdf",
+        "/uploads/papers/cs_2024.pdf",
+        "/uploads/papers/math_2025.pdf",
+        "/uploads/papers/math_2024.pdf",
+        "/uploads/papers/sci_2025.pdf",
+        "/uploads/papers/eng_2024.pdf",
+    }
+    deleted_stubs = db.query(PreviousYearPaper).filter(PreviousYearPaper.file_url.in_(stub_urls)).delete(synchronize_session=False)
+    from material_utils import resolve_upload_path
+    for p_row in db.query(PreviousYearPaper).all():
+        if p_row.file_url and (p_row.file_url.startswith("https://example.com/") or (p_row.file_url.startswith("/uploads/") and not resolve_upload_path(p_row.file_url))):
+            db.delete(p_row)
+            deleted_stubs += 1
+    existing_paper_urls = {p[0] for p in db.query(PreviousYearPaper.file_url).all()}
+    papers_added = 0
+    for item in real_papers_catalog:
+        if item["subj"] and item["url"] not in existing_paper_urls:
+            db.add(PreviousYearPaper(
+                title=item["title"],
+                subject_id=item["subj"].id,
+                semester=5,
+                academic_year=item["year"],
+                file_url=item["url"],
+                uploaded_by=admin_user.id if admin_user else uploader_uid,
+                created_at=datetime.utcnow() - timedelta(days=5)
+            ))
+            existing_paper_urls.add(item["url"])
+            papers_added += 1
+    if deleted_stubs or papers_added:
         db.commit()
 
     # ----------------------------------------------------

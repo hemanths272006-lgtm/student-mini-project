@@ -29,6 +29,20 @@ export const resolveFileUrl = (url) => {
   return `${BACKEND_ORIGIN}${normalized}`;
 };
 
+export const resolveExternalPdfUrls = (url) => {
+  if (!url) return { previewUrl: '', downloadUrl: '' };
+  const driveMatch = url.match(/drive\.google\.com\/file\/d\/([^/]+)/i);
+  if (driveMatch && driveMatch[1]) {
+    const fileId = driveMatch[1];
+    return {
+      previewUrl: `https://drive.google.com/file/d/${fileId}/preview`,
+      downloadUrl: `https://drive.google.com/uc?export=download&id=${fileId}`,
+    };
+  }
+  const resolved = resolveFileUrl(url);
+  return { previewUrl: resolved, downloadUrl: resolved };
+};
+
 export const getMaterialFileUrl = (materialId, download = false) =>
   `${API_BASE}/materials/${materialId}/file${download ? '?download=true' : ''}`;
 
