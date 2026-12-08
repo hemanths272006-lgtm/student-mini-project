@@ -282,7 +282,7 @@ export const StudentDashboard = () => {
                       <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{m.description || 'Reference notes'}</p>
                     </div>
                     <a
-                      href={m.file_url?.startsWith('/uploads/') ? getMaterialFileUrl(m.id, false) : resolveFileUrl(m.file_url)}
+                      href={(m.file_url?.startsWith('/uploads/') || m.file_url?.includes('drive.google.com/file/d/')) ? getMaterialFileUrl(m.id, false) : resolveFileUrl(m.file_url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-1.5 bg-pink-50 hover:bg-pink-100 text-rose-700 rounded-lg text-xs font-semibold shrink-0"

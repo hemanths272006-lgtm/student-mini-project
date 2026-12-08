@@ -33,8 +33,9 @@ from analysis import (
 from seed_portals import seed_portals_data
 from routers import auth_routes, admin_routes, lecturer_routes, student_routes
 from material_utils import (
-    resolve_upload_path, get_display_filename, guess_media_type
+    resolve_upload_path, get_display_filename, guess_media_type, extract_drive_file_id
 )
+import urllib.request
 
 # Helper function to initialize database and seed on first run
 def init_db_and_seed():
@@ -342,17 +343,69 @@ async def upload_file(file: UploadFile = File(...), folder: str = Query("general
 
 @app.get("/api/materials/{material_id}/file")
 def serve_material_file(material_id: int, download: bool = Query(False), db: Session = Depends(get_db)):
-    """Stream or download a study material PDF/file directly with proper Content-Disposition."""
+    """Stream or download a study material PDF/file directly (local or Google Drive) with proper Content-Disposition."""
     mat = db.query(StudyMaterial).filter(StudyMaterial.id == material_id).first()
     if not mat:
         raise HTTPException(status_code=404, detail="Study material not found.")
+    fname = get_display_filename(mat.file_url)
+    disposition = "attachment" if download else "inline"
+
+    drive_id = extract_drive_file_id(mat.file_url)
+    if drive_id:
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+        urls_to_try = [
+            f"https://drive.google.com/uc?export=download&id={drive_id}",
+            f"https://drive.usercontent.google.com/download?id={drive_id}&export=download&confirm=t",
+        ]
+        upstream = None
+        first_chunk = b""
+        for target_url in urls_to_try:
+            try:
+                req = urllib.request.Request(target_url, headers=headers)
+                cand = urllib.request.urlopen(req, timeout=25)
+                head = cand.read(65536)
+                if head.startswith(b"%PDF") or "pdf" in cand.headers.get("Content-Type", "").lower():
+                    upstream = cand
+                    first_chunk = head
+                    break
+                cand.close()
+            except Exception:
+                continue
+        if not upstream:
+            raise HTTPException(status_code=502, detail="Unable to stream remote PDF directly at this moment.")
+
+        cd_header = upstream.headers.get("Content-Disposition", "")
+        cd_match = None
+        if cd_header and 'filename="' in cd_header:
+            cd_match = cd_header.split('filename="', 1)[1].split('"', 1)[0]
+        stream_fname = cd_match or fname
+        resp_headers = {
+            "Content-Disposition": f'{disposition}; filename="{stream_fname}"',
+            "Cache-Control": "public, max-age=3600",
+        }
+        cl = upstream.headers.get("Content-Length")
+        if cl and cl.isdigit():
+            resp_headers["Content-Length"] = cl
+
+        def iter_stream():
+            try:
+                if first_chunk:
+                    yield first_chunk
+                while True:
+                    chunk = upstream.read(65536)
+                    if not chunk:
+                        break
+                    yield chunk
+            finally:
+                upstream.close()
+
+        return StreamingResponse(iter_stream(), media_type="application/pdf", headers=resp_headers)
+
     if not mat.file_url or not mat.file_url.startswith("/uploads/"):
         raise HTTPException(status_code=400, detail="External link; open directly in browser.")
     abs_path = resolve_upload_path(mat.file_url)
     if not abs_path:
         raise HTTPException(status_code=404, detail="Material file not found on server.")
-    fname = get_display_filename(mat.file_url)
-    disposition = "attachment" if download else "inline"
     return FileResponse(
         abs_path,
         media_type=guess_media_type(abs_path),

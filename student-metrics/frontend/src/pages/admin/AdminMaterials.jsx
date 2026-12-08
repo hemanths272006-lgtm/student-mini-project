@@ -263,10 +263,10 @@ export const AdminMaterials = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((m) => {
-            const isInternal = m.file_url && m.file_url.startsWith('/uploads/');
-            const extUrls = !isInternal ? resolveExternalPdfUrls(m.file_url) : null;
-            const viewHref = isInternal ? getMaterialFileUrl(m.id, false) : extUrls.previewUrl;
-            const downloadHref = isInternal ? getMaterialFileUrl(m.id, true) : extUrls.downloadUrl;
+            const isProxyable = m.file_url && (m.file_url.startsWith('/uploads/') || m.file_url.includes('drive.google.com/file/d/'));
+            const extUrls = !isProxyable ? resolveExternalPdfUrls(m.file_url) : null;
+            const viewHref = isProxyable ? getMaterialFileUrl(m.id, false) : extUrls.previewUrl;
+            const downloadHref = isProxyable ? getMaterialFileUrl(m.id, true) : extUrls.downloadUrl;
 
             return (
               <div
