@@ -105,7 +105,7 @@ flowchart TD
 * **Subject Attendance Tracker**: Daily, Weekly, and Monthly subject-wise attendance stats with `<75%` low-attendance warnings.
 * **Subject-Specific Online MCQ Tests**: Strict single-subject tests with live countdown timer, automatic grading (score, %, correct/incorrect counts), and multi-attempt history.
 * **Study Proofs Upload & Resubmission**: Upload handwritten notes/PDFs, track `Pending`/`Verified`/`Rejected` statuses with lecturer feedback, and edit & resubmit rejected proofs.
-* **Official Private Report Card**: Print-ready academic transcript and faculty doubt threads.
+* **Official Private Report Card**: Print-ready academic transcript and subject performance breakdown.
 
 ---
 

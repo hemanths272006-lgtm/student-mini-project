@@ -7,7 +7,7 @@ import {
   TrendingUp,
   AlertTriangle,
   FileCheck2,
-  HelpCircle,
+  FileSpreadsheet,
   ClipboardCheck,
   BookOpen,
   ArrowRight,
@@ -52,7 +52,6 @@ export const LecturerDashboard = () => {
     average_learners: 0,
     slow_learners: 0,
     pending_proofs: 0,
-    pending_doubts: 0,
     active_tests: 0
   };
   const assigned_sections = data?.assigned_sections || lecturer.assigned_sections || [];
@@ -245,21 +244,19 @@ export const LecturerDashboard = () => {
         </div>
 
         <div
-          onClick={() => navigate('/lecturer/doubts')}
+          onClick={() => navigate('/lecturer/marks')}
           className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
         >
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-pink-50 text-rose-600 flex items-center justify-center">
-              <HelpCircle className="w-6 h-6" />
+              <FileSpreadsheet className="w-6 h-6" />
             </div>
             <div>
-              <p className="font-bold text-slate-800 text-sm">Answer Student Doubts</p>
-              <p className="text-xs text-slate-500">{stats.pending_doubts} awaiting answers</p>
+              <p className="font-bold text-slate-800 text-sm">Student Marks Entry</p>
+              <p className="text-xs text-slate-500">Record CIE assessment scores</p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-pink-100 text-rose-800 font-bold text-xs">
-            {stats.pending_doubts}
-          </span>
+          <ArrowRight className="w-4 h-4 text-rose-500" />
         </div>
 
         <div

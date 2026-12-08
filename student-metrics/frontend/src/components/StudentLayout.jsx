@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard, ClipboardList, UploadCloud, BookOpenCheck, FileArchive,
-  CalendarDays, HelpCircle, Award, LogOut, GraduationCap, School, UserCheck, Menu, X
+  CalendarDays, Award, LogOut, GraduationCap, School, UserCheck, Menu, X
 } from 'lucide-react';
 import ProfileDropdown from './ProfileDropdown';
 
@@ -25,7 +25,6 @@ export const StudentLayout = () => {
     { to: '/student/materials', label: 'Study Materials', icon: BookOpenCheck },
     { to: '/student/proofs', label: 'Study Proof Upload', icon: UploadCloud },
     { to: '/student/question-papers', label: 'Question Papers', icon: FileArchive },
-    { to: '/student/doubts', label: 'Ask Faculty Doubts', icon: HelpCircle },
     { to: '/student/report-card', label: 'Official Report Card', icon: Award },
   ];
 

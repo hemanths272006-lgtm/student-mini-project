@@ -167,21 +167,6 @@ export const AdminService = {
     return res.data;
   },
 
-  getDoubts: async (params = {}) => {
-    const res = await api.get('/admin/doubts', { params });
-    return res.data;
-  },
-
-  replyDoubt: async (id, data) => {
-    const res = await api.post(`/admin/doubts/${id}/reply`, data);
-    return res.data;
-  },
-
-  deleteDoubt: async (id) => {
-    const res = await api.delete(`/admin/doubts/${id}`);
-    return res.data;
-  },
-
   getMaterials: async () => {
     const res = await api.get('/admin/materials');
     return res.data;
@@ -270,16 +255,6 @@ export const LecturerService = {
 
   verifyProof: async (id, data) => {
     const res = await api.put(`/lecturer/proofs/${id}/verify`, data);
-    return res.data;
-  },
-
-  getDoubts: async (params = {}) => {
-    const res = await api.get('/lecturer/doubts', { params });
-    return res.data;
-  },
-
-  replyDoubt: async (id, data) => {
-    const res = await api.post(`/lecturer/doubts/${id}/reply`, data);
     return res.data;
   },
 
@@ -405,21 +380,6 @@ export const StudentPortalService = {
 
   getAttendance: async (params = {}) => {
     const res = await api.get('/student/attendance', { params });
-    return res.data;
-  },
-
-  getDoubts: async () => {
-    const res = await api.get('/student/doubts');
-    return res.data;
-  },
-
-  createDoubt: async (data) => {
-    const res = await api.post('/student/doubts', data);
-    return res.data;
-  },
-
-  replyDoubt: async (id, data) => {
-    const res = await api.post(`/student/doubts/${id}/reply`, data);
     return res.data;
   },
 

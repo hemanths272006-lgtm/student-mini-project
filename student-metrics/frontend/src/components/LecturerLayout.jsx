@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
-  LayoutDashboard, Users2, FileCheck2, HelpCircle, FileSpreadsheet,
+  LayoutDashboard, Users2, FileCheck2, FileSpreadsheet,
   BookOpen, ClipboardCheck, LogOut, UserCheck, School, CalendarDays, ClipboardList, Menu, X
 } from 'lucide-react';
 import ProfileDropdown from './ProfileDropdown';
@@ -26,7 +26,6 @@ export const LecturerLayout = () => {
     { to: '/lecturer/proofs', label: 'Verify Study Proofs', icon: FileCheck2 },
     { to: '/lecturer/classification', label: 'Learner Analytics', icon: Users2 },
     { to: '/lecturer/marks', label: 'Student Marks Entry', icon: FileSpreadsheet },
-    { to: '/lecturer/doubts', label: 'Answer Doubts', icon: HelpCircle },
   ];
 
   return (

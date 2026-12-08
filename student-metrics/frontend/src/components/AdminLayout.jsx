@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
-  LayoutDashboard, Users, GraduationCap, Layers, HelpCircle, FolderOpen,
+  LayoutDashboard, Users, GraduationCap, Layers, FolderOpen,
   BarChart3, Settings, LogOut, ShieldCheck, School, CalendarDays, UserCheck, Menu, X
 } from 'lucide-react';
 import ProfileDropdown from './ProfileDropdown';
@@ -25,7 +25,6 @@ export const AdminLayout = () => {
     { to: '/admin/attendance', label: 'Attendance Overview', icon: UserCheck },
     { to: '/admin/timetable', label: 'Weekly Timetable', icon: CalendarDays },
     { to: '/admin/materials', label: 'Study Materials', icon: FolderOpen },
-    { to: '/admin/doubts', label: 'Doubt Moderation', icon: HelpCircle },
     { to: '/admin/analytics', label: 'Analytics & Trends', icon: BarChart3 },
     { to: '/admin/settings', label: 'Settings & Database', icon: Settings },
   ];

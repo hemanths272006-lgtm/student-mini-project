@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   ClipboardList,
   UploadCloud,
-  HelpCircle,
   BookOpenCheck,
   CalendarDays,
   ArrowRight,
@@ -49,12 +48,10 @@ export const StudentDashboard = () => {
   const student = data?.student || {};
   const kpi = data?.kpi || {
     tests_completed: 0,
-    proofs_verified: 0,
-    doubts_answered: 0
+    proofs_verified: 0
   };
   const online_tests = data?.online_tests || [];
   const proofs = data?.proofs || {};
-  const doubts = data?.doubts || {};
   const recommended_materials = data?.recommended_materials || [];
   const timetable = data?.timetable || [];
 
@@ -129,7 +126,7 @@ export const StudentDashboard = () => {
       )}
 
       {/* Quick KPI Stats + 1-Click Navigation */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div
           onClick={() => navigate('/student/attendance')}
           className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
@@ -172,21 +169,8 @@ export const StudentDashboard = () => {
         </div>
 
         <div
-          onClick={() => navigate('/student/doubts')}
-          className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
-        >
-          <div className="w-10 h-10 rounded-lg bg-rose-50 text-pink-600 flex items-center justify-center shrink-0">
-            <HelpCircle className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">Faculty Doubts</p>
-            <p className="text-lg font-bold text-rose-700">{kpi.doubts_answered} Answered</p>
-          </div>
-        </div>
-
-        <div
           onClick={() => navigate('/student/report-card')}
-          className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3 col-span-2 lg:col-span-1"
+          className="bg-white/95 p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
         >
           <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <Award className="w-5 h-5" />

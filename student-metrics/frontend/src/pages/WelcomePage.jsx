@@ -149,7 +149,7 @@ export const WelcomePage = () => {
                   </div>
                   <div>
                     <div className="text-xs font-semibold text-slate-900">Personalized Resources</div>
-                    <div className="text-[11px] text-slate-500">Curated materials, timetables & faculty Q&A</div>
+                    <div className="text-[11px] text-slate-500">Curated PDFs, Mon–Sat timetables & attendance</div>
                   </div>
                 </div>
               </div>

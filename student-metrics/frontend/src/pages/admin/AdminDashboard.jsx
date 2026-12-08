@@ -68,8 +68,7 @@ export const AdminDashboard = () => {
     average_attendance: 0,
     total_lecturers: 0,
     pending_lecturer_verifications: 0,
-    pending_study_proofs: 0,
-    pending_doubts: 0
+    pending_study_proofs: 0
   };
   const learner_distribution = data?.learner_distribution || data?.charts?.learner_distribution || [];
   const section_averages = data?.section_averages || [];
