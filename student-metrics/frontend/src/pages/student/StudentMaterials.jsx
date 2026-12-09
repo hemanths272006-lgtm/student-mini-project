@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  StudentPortalService, StudentService, DEFAULT_VTU_SUBJECTS,
-  getMaterialFileUrl, resolveExternalPdfUrls
+  ResourceService, StudentService, DEFAULT_VTU_SUBJECTS
 } from '../../services/api';
 import {
-  BookOpenCheck, Eye, Download, FileText, Layers, BookOpen, Calendar, Search, Tag
+  BookOpenCheck, Eye, Download, FileText, Layers, BookOpen, Calendar, Search, Tag, AlertCircle
 } from 'lucide-react';
 import CustomSelect from '../../components/CustomSelect';
 import PdfPreviewModal from '../../components/PdfPreviewModal';
@@ -39,8 +38,10 @@ export const StudentMaterials = () => {
   const [selectedModule, setSelectedModule] = useState('All');
   const [selectedType, setSelectedType] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAllLevels, setShowAllLevels] = useState(true);
   const [previewItem, setPreviewItem] = useState(null);
+  const [viewingId, setViewingId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [feedback, setFeedback] = useState(null);
 
   useEffect(() => {
     StudentService.getSubjects()
@@ -52,27 +53,97 @@ export const StudentMaterials = () => {
 
   useEffect(() => {
     loadMaterials();
-  }, [selectedSubject, selectedModule, showAllLevels]);
+  }, [selectedSubject, selectedModule]);
+
+  useEffect(() => {
+    return () => {
+      if (previewItem?.objectUrl) {
+        URL.revokeObjectURL(previewItem.objectUrl);
+      }
+    };
+  }, [previewItem]);
 
   const loadMaterials = async () => {
     try {
       setLoading(true);
+      setFeedback(null);
       const params = {};
       if (selectedSubject) params.subject_id = Number(selectedSubject);
       if (selectedModule && selectedModule !== 'All') params.module = selectedModule;
-      if (showAllLevels) params.all_levels = true;
 
-      const res = await StudentPortalService.getMaterials(params);
-      setMaterials(res.materials || []);
+      const res = await ResourceService.list(params);
+      setMaterials(res.resources || []);
       setStudentCategory(res.student_category || '');
     } catch (err) {
-      console.error(err);
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.detail || 'Server connection failed while loading study materials.',
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  // Group count by module for quick summary pills
+  const closePreviewModal = () => {
+    if (previewItem?.objectUrl) {
+      URL.revokeObjectURL(previewItem.objectUrl);
+    }
+    setPreviewItem(null);
+  };
+
+  const handleViewPdf = async (m) => {
+    if (!m.is_available) {
+      setFeedback({
+        type: 'error',
+        text: m.status_message || `PDF not found: '${m.original_filename || m.title}' is unavailable.`,
+      });
+      return;
+    }
+    try {
+      setFeedback(null);
+      setViewingId(m.id);
+      const blob = await ResourceService.fetchPdfBlob(m.id, 'view');
+      const objectUrl = URL.createObjectURL(blob);
+      setPreviewItem({
+        resource: m,
+        objectUrl,
+        title: m.title,
+        subtitle: `${m.subject_code} ${m.subject_name} • ${m.module || 'General'}${m.original_filename ? ` • ${m.original_filename}` : ''}`,
+        fileUrl: objectUrl,
+        fileType: 'pdf',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Failed to open PDF preview.',
+      });
+    } finally {
+      setViewingId(null);
+    }
+  };
+
+  const handleDownloadPdf = async (m) => {
+    if (!m.is_available) {
+      setFeedback({
+        type: 'error',
+        text: m.status_message || `Download failed: original PDF for '${m.title}' is unavailable.`,
+      });
+      return;
+    }
+    try {
+      setFeedback(null);
+      setDownloadingId(m.id);
+      await ResourceService.triggerPdfDownload(m);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Download failed. Please try again.',
+      });
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   const moduleCounts = useMemo(() => {
     const counts = {};
     materials.forEach((m) => {
@@ -159,15 +230,11 @@ export const StudentMaterials = () => {
             />
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 bg-pink-50/70 px-3.5 py-2.5 border border-pink-200 rounded-xl cursor-pointer">
-            <input
-              type="checkbox"
-              checked={!showAllLevels}
-              onChange={(e) => setShowAllLevels(!e.target.checked)}
-              className="rounded text-pink-600 focus:ring-pink-500"
-            />
-            <span>Match Only {studentCategory || 'My Level'}</span>
-          </label>
+          {studentCategory && (
+            <span className="px-3.5 py-2.5 rounded-xl bg-pink-50/70 border border-pink-200 text-xs font-semibold text-rose-700">
+              Level: General + {studentCategory}
+            </span>
+          )}
         </div>
       </div>
 
@@ -190,6 +257,18 @@ export const StudentMaterials = () => {
         ))}
       </div>
 
+      {feedback && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+            <span>{feedback.text}</span>
+          </span>
+          <button type="button" onClick={() => setFeedback(null)} className="text-xs underline shrink-0">
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="p-16 text-center bg-white rounded-2xl border border-pink-100">
           <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin mx-auto" />
@@ -201,10 +280,8 @@ export const StudentMaterials = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {displayedMaterials.map((m) => {
-            const isProxyable = m.file_url && (m.file_url.startsWith('/uploads/') || m.file_url.includes('drive.google.com/file/d/'));
-            const extUrls = !isProxyable ? resolveExternalPdfUrls(m.file_url) : null;
-            const viewHref = isProxyable ? getMaterialFileUrl(m.id, false) : extUrls.previewUrl;
-            const downloadHref = isProxyable ? getMaterialFileUrl(m.id, true) : extUrls.downloadUrl;
+            const isViewing = viewingId === m.id;
+            const isDownloading = downloadingId === m.id;
 
             return (
               <div
@@ -243,8 +320,16 @@ export const StudentMaterials = () => {
                         <FileText className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                         <span className="truncate">{m.original_filename}</span>
                       </span>
-                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700">
-                        {m.file_format || 'PDF'}{m.file_size_label && m.file_size > 0 ? ` • ${m.file_size_label}` : ''}
+                      <span
+                        className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-bold ${
+                          m.is_available === false
+                            ? 'bg-amber-50 border-amber-200 text-amber-700'
+                            : 'bg-white border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {m.is_available === false
+                          ? 'Missing PDF'
+                          : `${m.file_format || 'PDF'}${m.file_size_label && m.file_size > 0 ? ` • ${m.file_size_label}` : ''}`}
                       </span>
                     </div>
                   )}
@@ -254,7 +339,7 @@ export const StudentMaterials = () => {
                   <div className="flex items-center justify-between text-[11px] text-slate-400">
                     <span className="flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5 text-pink-400" />
-                      {new Date(m.created_at).toLocaleDateString()} • {m.uploader_name || 'Faculty'}
+                      {m.created_at ? new Date(m.created_at).toLocaleDateString() : ''} • {m.uploader_name || 'Faculty'}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-pink-50/70 text-rose-600 font-medium">
                       {m.learner_category === 'All' ? 'All Learners' : m.learner_category}
@@ -264,30 +349,30 @@ export const StudentMaterials = () => {
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setPreviewItem({
-                          title: m.title,
-                          subtitle: `${m.subject_code} ${m.subject_name} • ${m.module || 'General'}${m.original_filename ? ` • ${m.original_filename}` : ''}`,
-                          fileUrl: viewHref,
-                          downloadUrl: downloadHref,
-                          fileType: 'pdf',
-                        })
-                      }
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-rose-700 border border-pink-200 text-xs font-bold transition-colors"
+                      onClick={() => handleViewPdf(m)}
+                      disabled={isViewing || isDownloading}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors disabled:opacity-60 ${
+                        m.is_available === false
+                          ? 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+                          : 'bg-pink-50 hover:bg-pink-100 text-rose-700 border-pink-200'
+                      }`}
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>View PDF</span>
+                      <span>{isViewing ? 'Loading...' : 'View PDF'}</span>
                     </button>
-                    <a
-                      href={downloadHref}
-                      download={m.original_filename || true}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-bold hover:opacity-95 shadow-xs transition-all"
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPdf(m)}
+                      disabled={isDownloading || isViewing}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold shadow-xs transition-all disabled:opacity-60 ${
+                        m.is_available === false
+                          ? 'bg-slate-300 text-slate-600 hover:bg-slate-400'
+                          : 'bg-gradient-to-r from-pink-500 to-rose-500 text-white hover:opacity-95'
+                      }`}
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>Download</span>
-                    </a>
+                      <span>{isDownloading ? 'Saving...' : 'Download'}</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -298,13 +383,15 @@ export const StudentMaterials = () => {
 
       <PdfPreviewModal
         isOpen={Boolean(previewItem)}
-        onClose={() => setPreviewItem(null)}
+        onClose={closePreviewModal}
         title={previewItem?.title}
         subtitle={previewItem?.subtitle}
         fileUrl={previewItem?.fileUrl}
-        downloadUrl={previewItem?.downloadUrl}
+        onDownload={previewItem?.resource ? () => handleDownloadPdf(previewItem.resource) : undefined}
+        downloading={Boolean(previewItem?.resource && downloadingId === previewItem.resource.id)}
         fileType={previewItem?.fileType}
       />
     </div>
   );
 };
+export default StudentMaterials;

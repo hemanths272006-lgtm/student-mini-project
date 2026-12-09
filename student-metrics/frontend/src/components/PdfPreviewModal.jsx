@@ -1,18 +1,49 @@
-import React from 'react';
-import { X, Download, ExternalLink, FileText } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, Download, ExternalLink, FileText, Maximize2, Minimize2 } from 'lucide-react';
 import { resolveFileUrl } from '../services/api';
 
 /**
  * Clean inline preview modal for PDFs and images (Study Materials, Proofs, Question Papers).
+ * Supports fullscreen toggle, clean object-URL lifecycle, and separate Download trigger.
  */
-export default function PdfPreviewModal({ isOpen, onClose, title, subtitle, fileUrl, downloadUrl, fileType }) {
+export default function PdfPreviewModal({
+  isOpen,
+  onClose,
+  title,
+  subtitle,
+  fileUrl,
+  downloadUrl,
+  onDownload,
+  downloading = false,
+  fileType,
+}) {
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const modalRef = useRef(null);
+
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => document.removeEventListener('fullscreenchange', handleFsChange);
+  }, []);
+
   if (!isOpen || !fileUrl) return null;
 
   const resolvedUrl = resolveFileUrl(fileUrl);
   const resolvedDownload = downloadUrl || resolvedUrl;
   const isImage =
     fileType === 'image' ||
-    /\.(png|jpe?g|gif|webp|bmp)$/i.test(resolvedUrl.split('?')[0]);
+    (!resolvedUrl.startsWith('blob:') && /\.(png|jpe?g|gif|webp|bmp)$/i.test(resolvedUrl.split('?')[0]));
+
+  const toggleFullscreen = () => {
+    if (!modalRef.current) return;
+    if (!document.fullscreenElement) {
+      modalRef.current.requestFullscreen?.().catch(() => setIsFullscreen(true));
+    } else {
+      document.exitFullscreen?.().catch(() => setIsFullscreen(false));
+    }
+  };
 
   return (
     <div
@@ -20,7 +51,10 @@ export default function PdfPreviewModal({ isOpen, onClose, title, subtitle, file
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden"
+        ref={modalRef}
+        className={`bg-white border border-pink-100 shadow-2xl flex flex-col overflow-hidden transition-all ${
+          isFullscreen ? 'w-screen h-screen rounded-none' : 'w-full max-w-5xl h-[88vh] rounded-3xl'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -36,6 +70,15 @@ export default function PdfPreviewModal({ isOpen, onClose, title, subtitle, file
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-pink-200 text-xs font-semibold text-slate-700 hover:bg-pink-50 transition-colors"
+              title="Toggle Fullscreen"
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5 text-pink-500" /> : <Maximize2 className="w-3.5 h-3.5 text-pink-500" />}
+              <span className="hidden sm:inline">{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+            </button>
             <a
               href={resolvedUrl}
               target="_blank"
@@ -45,16 +88,28 @@ export default function PdfPreviewModal({ isOpen, onClose, title, subtitle, file
               <ExternalLink className="w-3.5 h-3.5 text-pink-500" />
               <span className="hidden sm:inline">Open Tab</span>
             </a>
-            <a
-              href={resolvedDownload}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-semibold hover:opacity-95 shadow-sm transition-all"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Download</span>
-            </a>
+            {onDownload ? (
+              <button
+                type="button"
+                onClick={onDownload}
+                disabled={downloading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-semibold hover:opacity-95 shadow-sm transition-all disabled:opacity-60"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{downloading ? 'Downloading...' : 'Download'}</span>
+              </button>
+            ) : (
+              <a
+                href={resolvedDownload}
+                download
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-semibold hover:opacity-95 shadow-sm transition-all"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Download</span>
+              </a>
+            )}
             <button
               type="button"
               onClick={onClose}

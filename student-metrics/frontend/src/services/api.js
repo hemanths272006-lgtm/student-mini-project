@@ -143,6 +143,106 @@ export const UploadService = {
 };
 
 // ====================================================
+// 2b. LEARNING RESOURCES SERVICE (REAL PDF VIEW & DOWNLOAD)
+// ====================================================
+const _parseBlobErrorMessage = async (err, fallbackMsg) => {
+  if (err?.response?.data instanceof Blob) {
+    try {
+      const text = await err.response.data.text();
+      const parsed = JSON.parse(text);
+      if (parsed?.detail) return parsed.detail;
+    } catch {
+      // ignore non-JSON blob error body
+    }
+  }
+  if (err?.response?.data?.detail) return err.response.data.detail;
+  if (err?.code === 'ERR_NETWORK' || !err?.response) {
+    return 'Server connection failed. Please ensure the backend server is running.';
+  }
+  return fallbackMsg;
+};
+
+export const ResourceService = {
+  list: async (params = {}) => {
+    const res = await api.get('/resources', { params });
+    return res.data;
+  },
+
+  getOne: async (resourceId) => {
+    const res = await api.get(`/resources/${resourceId}`);
+    return res.data;
+  },
+
+  fetchPdfBlob: async (resourceId, mode = 'view') => {
+    try {
+      const res = await api.get(`/resources/${resourceId}/${mode}`, {
+        responseType: 'blob',
+        timeout: 60000,
+      });
+      const blob = res.data;
+      if (!blob || blob.size === 0) {
+        throw new Error('File is unavailable or empty.');
+      }
+      if (blob.type && !blob.type.includes('pdf') && !blob.type.includes('octet-stream')) {
+        try {
+          const text = await blob.text();
+          const parsed = JSON.parse(text);
+          if (parsed?.detail) throw new Error(parsed.detail);
+        } catch (parseErr) {
+          if (parseErr instanceof Error && parseErr.message) throw parseErr;
+        }
+        throw new Error('Invalid PDF file returned by server.');
+      }
+      return blob;
+    } catch (err) {
+      const msg = await _parseBlobErrorMessage(
+        err,
+        err?.message || (mode === 'download' ? 'Download failed.' : 'Failed to open PDF.')
+      );
+      throw new Error(msg);
+    }
+  },
+
+  triggerPdfDownload: async (resource) => {
+    const blob = await ResourceService.fetchPdfBlob(resource.id, 'download');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = resource.original_filename || `${resource.title || 'resource'}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  },
+
+  upload: async (formData) => {
+    const res = await api.post('/resources/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+    return res.data;
+  },
+
+  updateWithFile: async (resourceId, formData) => {
+    const res = await api.put(`/resources/${resourceId}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+    return res.data;
+  },
+
+  updateMetadata: async (resourceId, payload) => {
+    const res = await api.put(`/resources/${resourceId}`, payload);
+    return res.data;
+  },
+
+  remove: async (resourceId) => {
+    const res = await api.delete(`/resources/${resourceId}`);
+    return res.data;
+  },
+};
+
+// ====================================================
 // 3. ADMIN PORTAL SERVICE
 // ====================================================
 export const AdminService = {

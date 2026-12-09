@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { StudentPortalService, getMaterialFileUrl, resolveFileUrl } from '../../services/api';
+import { StudentPortalService, ResourceService } from '../../services/api';
 import { useNavigate } from 'react-router-dom';
+import PdfPreviewModal from '../../components/PdfPreviewModal';
 import {
   GraduationCap,
   Award,
@@ -19,7 +20,41 @@ import {
 export const StudentDashboard = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [previewItem, setPreviewItem] = useState(null);
+  const [openingId, setOpeningId] = useState(null);
+  const [resourceError, setResourceError] = useState(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    return () => {
+      if (previewItem?.objectUrl) URL.revokeObjectURL(previewItem.objectUrl);
+    };
+  }, [previewItem]);
+
+  const handleOpenRecommended = async (m) => {
+    if (m.is_available === false) {
+      setResourceError(m.status_message || `PDF unavailable for '${m.title}'.`);
+      return;
+    }
+    try {
+      setResourceError(null);
+      setOpeningId(m.id);
+      const blob = await ResourceService.fetchPdfBlob(m.id, 'view');
+      const objectUrl = URL.createObjectURL(blob);
+      setPreviewItem({
+        resource: m,
+        objectUrl,
+        title: m.title,
+        subtitle: `${m.subject_code || ''} ${m.subject_name} • ${m.module || 'General'}`,
+        fileUrl: objectUrl,
+        fileType: 'pdf',
+      });
+    } catch (err) {
+      setResourceError(err.message || 'Unable to open PDF.');
+    } finally {
+      setOpeningId(null);
+    }
+  };
 
   useEffect(() => {
     loadDashboard();
@@ -267,6 +302,11 @@ export const StudentDashboard = () => {
               </button>
             </div>
 
+            {resourceError && (
+              <div className="mb-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                {resourceError}
+              </div>
+            )}
             <div className="space-y-3">
               {recommended_materials?.length > 0 ? (
                 recommended_materials.slice(0, 4).map((m) => (
@@ -281,14 +321,14 @@ export const StudentDashboard = () => {
                       <h4 className="font-bold text-slate-900 text-xs mt-1 leading-snug">{m.title}</h4>
                       <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{m.description || 'Reference notes'}</p>
                     </div>
-                    <a
-                      href={(m.file_url?.startsWith('/uploads/') || m.file_url?.includes('drive.google.com/file/d/')) ? getMaterialFileUrl(m.id, false) : resolveFileUrl(m.file_url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 bg-pink-50 hover:bg-pink-100 text-rose-700 rounded-lg text-xs font-semibold shrink-0"
+                    <button
+                      type="button"
+                      onClick={() => handleOpenRecommended(m)}
+                      disabled={openingId === m.id}
+                      className="px-3 py-1.5 bg-pink-50 hover:bg-pink-100 text-rose-700 rounded-lg text-xs font-semibold shrink-0 disabled:opacity-60"
                     >
-                      Open
-                    </a>
+                      {openingId === m.id ? 'Loading...' : 'View PDF'}
+                    </button>
                   </div>
                 ))
               ) : (
@@ -328,6 +368,19 @@ export const StudentDashboard = () => {
           ))}
         </div>
       </div>
+
+      <PdfPreviewModal
+        isOpen={Boolean(previewItem)}
+        onClose={() => {
+          if (previewItem?.objectUrl) URL.revokeObjectURL(previewItem.objectUrl);
+          setPreviewItem(null);
+        }}
+        title={previewItem?.title}
+        subtitle={previewItem?.subtitle}
+        fileUrl={previewItem?.fileUrl}
+        onDownload={previewItem?.resource ? () => ResourceService.triggerPdfDownload(previewItem.resource) : undefined}
+        fileType={previewItem?.fileType}
+      />
     </div>
   );
 };

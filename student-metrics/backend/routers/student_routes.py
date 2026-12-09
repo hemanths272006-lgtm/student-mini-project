@@ -191,11 +191,16 @@ def get_student_dashboard(
         ]
     }
 
-    # Recommended Materials based on category
+    # Recommended Materials based on category (General + Student's Learner Category)
     student_cat = profile["category"]
+    enrolled_subject_ids = list({m["subject_id"] for m in marks_list} if "marks_list" in locals() else set())
+    if not enrolled_subject_ids:
+        enrolled_subject_ids = [s.id for s in db.query(Subject.id).all()]
     rec_materials = db.query(StudyMaterial).filter(
         StudyMaterial.learner_category.in_([student_cat, "All"]),
-        StudyMaterial.section.in_([student.section, "All"])
+        StudyMaterial.section.in_([student.section, "All"]),
+        StudyMaterial.subject_id.in_(enrolled_subject_ids),
+        StudyMaterial.is_available == True,
     ).order_by(StudyMaterial.created_at.desc()).limit(6).all()
 
     materials_list = [
@@ -212,7 +217,7 @@ def get_student_dashboard(
             "description": m.description,
             "uploader_name": m.uploader.name if m.uploader else "Faculty",
             "created_at": m.created_at.isoformat(),
-            **get_file_metadata(m.file_url)
+            **get_file_metadata(m.file_url, getattr(m, "original_filename", None))
         }
         for m in rec_materials
     ]
@@ -794,12 +799,23 @@ def get_student_materials(
 
     query = db.query(StudyMaterial)
 
-    if not all_levels:
-        target_cat = category or profile["category"]
-        query = query.filter(StudyMaterial.learner_category.in_([target_cat, "All"]))
-        query = query.filter(StudyMaterial.section.in_([student.section, "All"]))
+    # Strictly enforce backend learner-category, section & enrolled subject restrictions for students
+    student_cat = profile["category"]
+    enrolled_subject_ids = [s.id for s in db.query(Subject.id).all()]
+    if current_user.role == "student":
+        query = query.filter(
+            StudyMaterial.learner_category.in_([student_cat, "All"]),
+            StudyMaterial.section.in_([student.section, "All"]),
+            StudyMaterial.subject_id.in_(enrolled_subject_ids),
+        )
+        if category and category in (student_cat, "All"):
+            query = query.filter(StudyMaterial.learner_category == category)
     else:
-        if category:
+        if not all_levels:
+            target_cat = category or student_cat
+            query = query.filter(StudyMaterial.learner_category.in_([target_cat, "All"]))
+            query = query.filter(StudyMaterial.section.in_([student.section, "All"]))
+        elif category:
             query = query.filter(StudyMaterial.learner_category == category)
 
     if subject_id:
@@ -827,7 +843,7 @@ def get_student_materials(
                 "description": m.description,
                 "uploader_name": m.uploader.name if m.uploader else "Faculty",
                 "created_at": m.created_at.isoformat(),
-                **get_file_metadata(m.file_url)
+                **get_file_metadata(m.file_url, getattr(m, "original_filename", None))
             }
             for m in materials
         ]

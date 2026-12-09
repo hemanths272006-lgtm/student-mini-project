@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  AdminService, UploadService, StudentService, DEFAULT_VTU_SUBJECTS,
-  getMaterialFileUrl, resolveExternalPdfUrls
+  AdminService, ResourceService, StudentService, DEFAULT_VTU_SUBJECTS
 } from '../../services/api';
 import {
   FolderOpen, Plus, Trash2, Pencil, Eye, Download, BookOpen, Layers,
@@ -42,6 +41,8 @@ export const AdminMaterials = () => {
   const [typeFilter, setTypeFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [previewItem, setPreviewItem] = useState(null);
+  const [viewingId, setViewingId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
   const [formData, setFormData] = useState({
     title: '',
     subject_id: DEFAULT_VTU_SUBJECTS[0].id,
@@ -112,15 +113,67 @@ export const AdminMaterials = () => {
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setMessage({ type: 'error', text: 'Invalid PDF file. Only .pdf documents are accepted.' });
+      return;
+    }
     try {
       setUploading(true);
-      const res = await UploadService.uploadFile(file, 'materials');
-      setFormData((prev) => ({ ...prev, file_url: res.url }));
-      setMessage({ type: 'success', text: `File '${file.name}' uploaded successfully.` });
+      const fd = new FormData();
+      fd.append('file', file);
+      if (editingId) fd.append('resource_id', String(editingId));
+      const res = await ResourceService.upload(fd);
+      const newUrl = res.resource?.file_url || res.url;
+      setFormData((prev) => ({
+        ...prev,
+        file_url: newUrl,
+        original_filename: res.resource?.original_filename || res.original_filename || file.name,
+      }));
+      setMessage({ type: 'success', text: `PDF '${file.name}' uploaded and validated successfully.` });
+      if (editingId) await loadMaterials();
     } catch (err) {
-      setMessage({ type: 'error', text: 'File upload failed.' });
+      setMessage({ type: 'error', text: err.response?.data?.detail || 'PDF upload failed.' });
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleViewPdf = async (m) => {
+    if (m.is_available === false) {
+      setMessage({ type: 'error', text: m.status_message || `Missing PDF for '${m.title}'. Click Edit/Repair to upload.` });
+      return;
+    }
+    try {
+      setViewingId(m.id);
+      const blob = await ResourceService.fetchPdfBlob(m.id, 'view');
+      const objectUrl = URL.createObjectURL(blob);
+      setPreviewItem({
+        resource: m,
+        objectUrl,
+        title: m.title,
+        subtitle: `${m.subject_code} • ${m.module || 'General'}${m.original_filename ? ` • ${m.original_filename}` : ''}`,
+        fileUrl: objectUrl,
+        fileType: 'pdf',
+      });
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || 'Failed to open PDF preview.' });
+    } finally {
+      setViewingId(null);
+    }
+  };
+
+  const handleDownloadPdf = async (m) => {
+    if (m.is_available === false) {
+      setMessage({ type: 'error', text: m.status_message || `Missing PDF for '${m.title}'. Please upload the actual PDF first.` });
+      return;
+    }
+    try {
+      setDownloadingId(m.id);
+      await ResourceService.triggerPdfDownload(m);
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || 'Download failed.' });
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -263,11 +316,6 @@ export const AdminMaterials = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((m) => {
-            const isProxyable = m.file_url && (m.file_url.startsWith('/uploads/') || m.file_url.includes('drive.google.com/file/d/'));
-            const extUrls = !isProxyable ? resolveExternalPdfUrls(m.file_url) : null;
-            const viewHref = isProxyable ? getMaterialFileUrl(m.id, false) : extUrls.previewUrl;
-            const downloadHref = isProxyable ? getMaterialFileUrl(m.id, true) : extUrls.downloadUrl;
-
             return (
               <div
                 key={m.id}
@@ -296,8 +344,16 @@ export const AdminMaterials = () => {
                         <FileText className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                         <span className="truncate">{m.original_filename}</span>
                       </span>
-                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700">
-                        {m.file_format || 'PDF'}{m.file_size_label && m.file_size > 0 ? ` • ${m.file_size_label}` : ''}
+                      <span
+                        className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-bold ${
+                          m.is_available === false
+                            ? 'bg-amber-50 border-amber-200 text-amber-700'
+                            : 'bg-white border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {m.is_available === false
+                          ? 'Missing PDF'
+                          : `${m.file_format || 'PDF'}${m.file_size_label && m.file_size > 0 ? ` • ${m.file_size_label}` : ''}`}
                       </span>
                     </div>
                   )}
@@ -309,30 +365,34 @@ export const AdminMaterials = () => {
                     <span>{m.learner_category}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPreviewItem({
-                          title: m.title,
-                          subtitle: `${m.subject_code} • ${m.module || 'General'}${m.original_filename ? ` • ${m.original_filename}` : ''}`,
-                          fileUrl: viewHref,
-                          downloadUrl: downloadHref,
-                          fileType: 'pdf',
-                        })
-                      }
-                      className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-xl bg-pink-50 text-rose-700 border border-pink-200 text-xs font-bold hover:bg-pink-100"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> View
-                    </button>
-                    <a
-                      href={downloadHref}
-                      download={m.original_filename || true}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-bold hover:opacity-95"
-                    >
-                      <Download className="w-3.5 h-3.5" /> Download
-                    </a>
+                    {m.is_available === false ? (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(m)}
+                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold hover:bg-amber-100"
+                      >
+                        <UploadCloud className="w-3.5 h-3.5" /> Repair / Upload PDF
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleViewPdf(m)}
+                          disabled={viewingId === m.id}
+                          className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-xl bg-pink-50 text-rose-700 border border-pink-200 text-xs font-bold hover:bg-pink-100 disabled:opacity-60"
+                        >
+                          <Eye className="w-3.5 h-3.5" /> {viewingId === m.id ? 'Loading...' : 'View'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPdf(m)}
+                          disabled={downloadingId === m.id}
+                          className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-bold hover:opacity-95 disabled:opacity-60"
+                        >
+                          <Download className="w-3.5 h-3.5" /> {downloadingId === m.id ? 'Saving...' : 'Download'}
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => openEditModal(m)}
@@ -489,11 +549,15 @@ export const AdminMaterials = () => {
 
       <PdfPreviewModal
         isOpen={Boolean(previewItem)}
-        onClose={() => setPreviewItem(null)}
+        onClose={() => {
+          if (previewItem?.objectUrl) URL.revokeObjectURL(previewItem.objectUrl);
+          setPreviewItem(null);
+        }}
         title={previewItem?.title}
         subtitle={previewItem?.subtitle}
         fileUrl={previewItem?.fileUrl}
-        downloadUrl={previewItem?.downloadUrl}
+        onDownload={previewItem?.resource ? () => handleDownloadPdf(previewItem.resource) : undefined}
+        downloading={Boolean(previewItem?.resource && downloadingId === previewItem.resource.id)}
         fileType={previewItem?.fileType}
       />
     </div>

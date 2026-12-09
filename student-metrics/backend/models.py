@@ -254,9 +254,12 @@ class StudyMaterial(Base):
     material_type = Column(String(30), default="Notes")  # "Notes", "Exercise", "Video Link", "Question Paper", "Study Schedule", "PPT", "Textbook"
     module = Column(String(50), default="General")  # "Module 1", "Module 2", ..., "General"
     file_url = Column(String(255), nullable=False)
+    original_filename = Column(String(255), nullable=True)
+    is_available = Column(Boolean, default=True)
     description = Column(Text, nullable=True)
     uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     subject = relationship("Subject")
     uploader = relationship("User")

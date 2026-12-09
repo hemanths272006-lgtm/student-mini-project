@@ -1,7 +1,10 @@
 import os
 import re
 import mimetypes
+import urllib.request
 from typing import Dict, Any, Optional, Tuple
+from fastapi import HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
 
 BACKEND_DIR = os.path.abspath(os.path.dirname(__file__))
 UPLOAD_DIR = os.path.abspath(os.path.join(BACKEND_DIR, "uploads"))
@@ -67,10 +70,21 @@ def resolve_upload_path(file_url: Optional[str]) -> Optional[str]:
     return abs_path
 
 
+def is_valid_pdf_file(abs_path: str) -> bool:
+    """Verify that a local file exists, is non-empty, and begins with the %PDF signature."""
+    if not abs_path or not os.path.isfile(abs_path) or os.path.getsize(abs_path) < 5:
+        return False
+    try:
+        with open(abs_path, "rb") as fp:
+            return fp.read(5).startswith(b"%PDF")
+    except OSError:
+        return False
+
+
 def format_file_size(size_bytes: int) -> str:
     """Format byte size into a compact human-readable label."""
     if not size_bytes or size_bytes <= 0:
-        return "External Link"
+        return "Unavailable"
     if size_bytes < 1024:
         return f"{size_bytes} B"
     if size_bytes < 1024 * 1024:
@@ -78,10 +92,12 @@ def format_file_size(size_bytes: int) -> str:
     return f"{size_bytes / (1024 * 1024):.2f} MB"
 
 
-def get_display_filename(file_url: Optional[str]) -> str:
+def get_display_filename(file_url: Optional[str], stored_original: Optional[str] = None) -> str:
     """Return the human/canonical filename for display and downloads."""
+    if stored_original and stored_original.strip():
+        return stored_original.strip()
     if not file_url:
-        return "material.pdf"
+        return "unavailable.pdf"
     if file_url in CANONICAL_MATERIAL_FILENAMES:
         return CANONICAL_MATERIAL_FILENAMES[file_url]
     fid = extract_drive_file_id(file_url)
@@ -97,13 +113,48 @@ def get_display_filename(file_url: Optional[str]) -> str:
     return raw_name or "material.pdf"
 
 
-def get_file_metadata(file_url: Optional[str]) -> Dict[str, Any]:
-    """Compute file_format, original_filename, file_size, and file_size_label for a material/paper."""
-    display_name = get_display_filename(file_url)
+def validate_material_file(file_url: Optional[str], stored_original: Optional[str] = None) -> Tuple[bool, str, str]:
+    """
+    Validate real file backing for a study resource.
+    Returns (is_available, availability_status, status_message).
+    """
+    display_name = get_display_filename(file_url, stored_original)
+    if not file_url or not file_url.strip():
+        return False, "missing_file", "PDF not found: no file path recorded for this resource."
+
+    clean_url = file_url.strip()
+    if clean_url.startswith("blob:") or "example.com/" in clean_url:
+        return (
+            False,
+            "missing_file",
+            f"File is unavailable: original PDF '{display_name}' is missing and needs to be uploaded by a lecturer or admin.",
+        )
+
+    drive_id = extract_drive_file_id(clean_url)
+    if drive_id:
+        return True, "available", "Ready"
+
+    if clean_url.startswith("/uploads/"):
+        abs_path = resolve_upload_path(clean_url)
+        if not abs_path:
+            return False, "missing_file", f"PDF not found: '{display_name}' does not exist on server storage."
+        if abs_path.lower().endswith(".pdf") and not is_valid_pdf_file(abs_path):
+            return False, "invalid_pdf", f"Invalid PDF file: '{display_name}' is damaged or not a valid PDF document."
+        return True, "available", "Ready"
+
+    # Generic external URL that is neither local nor Google Drive
+    return False, "external_unverified", f"File is unavailable: '{display_name}' points to an unverified external URL."
+
+
+def get_file_metadata(file_url: Optional[str], stored_original: Optional[str] = None) -> Dict[str, Any]:
+    """Compute file_format, original_filename, file_size, file_size_label, and real availability flags."""
+    display_name = get_display_filename(file_url, stored_original)
     ext = os.path.splitext(display_name)[1].lstrip(".").upper()
+    is_avail, avail_status, status_msg = validate_material_file(file_url, stored_original)
     abs_path = resolve_upload_path(file_url)
     size_bytes = os.path.getsize(abs_path) if abs_path else 0
     fid = extract_drive_file_id(file_url)
+
     if fid:
         known_size = CLOUD_DRIVE_METADATA.get(fid, (display_name, 0))[1]
         return {
@@ -111,16 +162,20 @@ def get_file_metadata(file_url: Optional[str]) -> Dict[str, Any]:
             "file_size": known_size,
             "file_size_label": format_file_size(known_size) if known_size > 0 else "Cloud PDF",
             "file_format": "PDF",
+            "is_available": is_avail,
+            "availability_status": avail_status,
+            "status_message": status_msg,
         }
-    if not abs_path and file_url and not file_url.startswith("/uploads/"):
-        file_format = ext if ext in ("PDF", "PPT", "PPTX", "DOC", "DOCX") else "LINK"
-    else:
-        file_format = ext or "PDF"
+
+    file_format = ext or "PDF"
     return {
         "original_filename": display_name,
         "file_size": size_bytes,
-        "file_size_label": format_file_size(size_bytes) if abs_path else "External URL",
+        "file_size_label": format_file_size(size_bytes) if (abs_path and is_avail) else "Missing PDF",
         "file_format": file_format,
+        "is_available": is_avail,
+        "availability_status": avail_status,
+        "status_message": status_msg,
     }
 
 
@@ -130,3 +185,84 @@ def guess_media_type(abs_path: str) -> str:
         return "application/pdf"
     mime, _ = mimetypes.guess_type(abs_path)
     return mime or "application/octet-stream"
+
+
+def build_resource_file_response(
+    file_url: Optional[str],
+    download: bool = False,
+    stored_original: Optional[str] = None,
+):
+    """
+    Validate file presence & PDF integrity, then return FileResponse or StreamingResponse.
+    Raises HTTPException (404 / 400 / 502) if file is missing or invalid.
+    """
+    is_avail, avail_status, status_msg = validate_material_file(file_url, stored_original)
+    if not is_avail:
+        code = 400 if avail_status == "invalid_pdf" else 404
+        raise HTTPException(status_code=code, detail=status_msg)
+
+    fname = get_display_filename(file_url, stored_original)
+    disposition = "attachment" if download else "inline"
+
+    drive_id = extract_drive_file_id(file_url)
+    if drive_id:
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+        urls_to_try = [
+            f"https://drive.google.com/uc?export=download&id={drive_id}",
+            f"https://drive.usercontent.google.com/download?id={drive_id}&export=download&confirm=t",
+        ]
+        upstream = None
+        first_chunk = b""
+        for target_url in urls_to_try:
+            try:
+                req = urllib.request.Request(target_url, headers=headers)
+                cand = urllib.request.urlopen(req, timeout=25)
+                head = cand.read(65536)
+                if head.startswith(b"%PDF") or "pdf" in cand.headers.get("Content-Type", "").lower():
+                    upstream = cand
+                    first_chunk = head
+                    break
+                cand.close()
+            except Exception:
+                continue
+        if not upstream:
+            raise HTTPException(status_code=502, detail="File is unavailable: remote PDF server could not be reached.")
+
+        cd_header = upstream.headers.get("Content-Disposition", "")
+        cd_match = None
+        if cd_header and 'filename="' in cd_header:
+            cd_match = cd_header.split('filename="', 1)[1].split('"', 1)[0]
+        stream_fname = stored_original or cd_match or fname
+        resp_headers = {
+            "Content-Disposition": f'{disposition}; filename="{stream_fname}"',
+            "Cache-Control": "public, max-age=3600",
+        }
+        cl = upstream.headers.get("Content-Length")
+        if cl and cl.isdigit():
+            resp_headers["Content-Length"] = cl
+
+        def iter_stream():
+            try:
+                if first_chunk:
+                    yield first_chunk
+                while True:
+                    chunk = upstream.read(65536)
+                    if not chunk:
+                        break
+                    yield chunk
+            finally:
+                upstream.close()
+
+        return StreamingResponse(iter_stream(), media_type="application/pdf", headers=resp_headers)
+
+    abs_path = resolve_upload_path(file_url)
+    if not abs_path:
+        raise HTTPException(status_code=404, detail=f"PDF not found: '{fname}' does not exist on disk.")
+    if abs_path.lower().endswith(".pdf") and not is_valid_pdf_file(abs_path):
+        raise HTTPException(status_code=400, detail=f"Invalid PDF file: '{fname}' is not a valid PDF document.")
+
+    return FileResponse(
+        abs_path,
+        media_type=guess_media_type(abs_path),
+        headers={"Content-Disposition": f'{disposition}; filename="{fname}"'},
+    )

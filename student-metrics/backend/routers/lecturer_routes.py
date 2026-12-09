@@ -593,7 +593,7 @@ def get_lecturer_materials(
             "description": m.description,
             "uploader_name": m.uploader.name if m.uploader else "Faculty",
             "created_at": m.created_at.strftime("%b %d, %Y"),
-            **get_file_metadata(m.file_url)
+            **get_file_metadata(m.file_url, getattr(m, "original_filename", None))
         }
         for m in materials
     ]

@@ -31,9 +31,10 @@ from analysis import (
     batch_compute_students_metrics
 )
 from seed_portals import seed_portals_data
-from routers import auth_routes, admin_routes, lecturer_routes, student_routes
+from routers import auth_routes, admin_routes, lecturer_routes, student_routes, resource_routes
 from material_utils import (
-    resolve_upload_path, get_display_filename, guess_media_type, extract_drive_file_id
+    resolve_upload_path, get_display_filename, guess_media_type, extract_drive_file_id,
+    build_resource_file_response
 )
 import urllib.request
 
@@ -58,14 +59,15 @@ def init_db_and_seed():
             "(SELECT count(*) FROM attendance_records), "
             "(SELECT count(*) FROM previous_year_papers WHERE file_url = '/uploads/papers/JAN_2025_BCS501.pdf'), "
             "(SELECT count(*) FROM study_materials WHERE file_url LIKE '%drive.google.com%'), "
-            "(SELECT count(*) FROM previous_year_papers WHERE file_url LIKE '%cs_202%' OR file_url LIKE '%example.com%' OR file_url LIKE '%bcs501_2025%')"
+            "(SELECT count(*) FROM previous_year_papers WHERE file_url LIKE '%cs_202%' OR file_url LIKE '%example.com%' OR file_url LIKE '%bcs501_2025%'), "
+            "(SELECT count(*) FROM study_materials WHERE is_available IS NOT NULL AND original_filename IS NOT NULL)"
         )).first()
         if (
             row and row[0] >= 1 and row[1] >= len(SUBJECT_DEFAULTS) and row[2] >= 180
             and row[3] == 0 and row[4] >= row[2] * row[1] * len(ASSESSMENT_DEFAULTS)
             and row[5] > 0 and row[6] == 0 and row[7] >= 1 and row[8] >= 1
             and row[9] >= 1 and row[10] >= 5 and row[11] >= 1
-            and row[12] >= 1 and row[13] >= 10 and row[14] == 0
+            and row[12] >= 1 and row[13] >= 10 and row[14] == 0 and row[15] >= 1
         ):
             print(f"Database already initialized ({row[2]} students, {row[1]} subjects, {row[4]} marks, {row[11]} attendance). Fast startup complete.")
             return
@@ -100,6 +102,15 @@ def init_db_and_seed():
                 if "module" not in m_cols:
                     conn.execute(text("ALTER TABLE study_materials ADD COLUMN module VARCHAR(50) DEFAULT 'General'"))
                     print("Migrated study_materials table: added module column.")
+                if "original_filename" not in m_cols:
+                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN original_filename VARCHAR(255)"))
+                    print("Migrated study_materials table: added original_filename column.")
+                if "is_available" not in m_cols:
+                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN is_available BOOLEAN DEFAULT TRUE"))
+                    print("Migrated study_materials table: added is_available column.")
+                if "updated_at" not in m_cols:
+                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN updated_at TIMESTAMP"))
+                    print("Migrated study_materials table: added updated_at column.")
 
             if inspector.has_table("study_proofs"):
                 p_cols = {c["name"] for c in inspector.get_columns("study_proofs")}
@@ -347,69 +358,8 @@ def serve_material_file(material_id: int, download: bool = Query(False), db: Ses
     mat = db.query(StudyMaterial).filter(StudyMaterial.id == material_id).first()
     if not mat:
         raise HTTPException(status_code=404, detail="Study material not found.")
-    fname = get_display_filename(mat.file_url)
-    disposition = "attachment" if download else "inline"
-
-    drive_id = extract_drive_file_id(mat.file_url)
-    if drive_id:
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-        urls_to_try = [
-            f"https://drive.google.com/uc?export=download&id={drive_id}",
-            f"https://drive.usercontent.google.com/download?id={drive_id}&export=download&confirm=t",
-        ]
-        upstream = None
-        first_chunk = b""
-        for target_url in urls_to_try:
-            try:
-                req = urllib.request.Request(target_url, headers=headers)
-                cand = urllib.request.urlopen(req, timeout=25)
-                head = cand.read(65536)
-                if head.startswith(b"%PDF") or "pdf" in cand.headers.get("Content-Type", "").lower():
-                    upstream = cand
-                    first_chunk = head
-                    break
-                cand.close()
-            except Exception:
-                continue
-        if not upstream:
-            raise HTTPException(status_code=502, detail="Unable to stream remote PDF directly at this moment.")
-
-        cd_header = upstream.headers.get("Content-Disposition", "")
-        cd_match = None
-        if cd_header and 'filename="' in cd_header:
-            cd_match = cd_header.split('filename="', 1)[1].split('"', 1)[0]
-        stream_fname = cd_match or fname
-        resp_headers = {
-            "Content-Disposition": f'{disposition}; filename="{stream_fname}"',
-            "Cache-Control": "public, max-age=3600",
-        }
-        cl = upstream.headers.get("Content-Length")
-        if cl and cl.isdigit():
-            resp_headers["Content-Length"] = cl
-
-        def iter_stream():
-            try:
-                if first_chunk:
-                    yield first_chunk
-                while True:
-                    chunk = upstream.read(65536)
-                    if not chunk:
-                        break
-                    yield chunk
-            finally:
-                upstream.close()
-
-        return StreamingResponse(iter_stream(), media_type="application/pdf", headers=resp_headers)
-
-    if not mat.file_url or not mat.file_url.startswith("/uploads/"):
-        raise HTTPException(status_code=400, detail="External link; open directly in browser.")
-    abs_path = resolve_upload_path(mat.file_url)
-    if not abs_path:
-        raise HTTPException(status_code=404, detail="Material file not found on server.")
-    return FileResponse(
-        abs_path,
-        media_type=guess_media_type(abs_path),
-        headers={"Content-Disposition": f'{disposition}; filename="{fname}"'}
+    return build_resource_file_response(
+        mat.file_url, download=download, stored_original=getattr(mat, "original_filename", None)
     )
 
 @app.get("/api/papers/{paper_id}/file")
@@ -436,6 +386,7 @@ app.include_router(auth_routes.router)
 app.include_router(admin_routes.router)
 app.include_router(lecturer_routes.router)
 app.include_router(student_routes.router)
+app.include_router(resource_routes.router)
 
 @app.get("/api/health")
 def health_check():

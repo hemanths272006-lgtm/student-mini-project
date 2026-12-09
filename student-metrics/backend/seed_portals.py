@@ -965,6 +965,21 @@ def ensure_vtu_upgrade_data(db: Session):
     if added_mats > 0:
         db.commit()
 
+    # Sync is_available and original_filename across all existing StudyMaterial records without creating fake PDFs
+    from material_utils import validate_material_file, get_display_filename
+    mat_audit_dirty = False
+    for mat in db.query(StudyMaterial).all():
+        avail, _, _ = validate_material_file(mat.file_url, getattr(mat, "original_filename", None))
+        disp_name = get_display_filename(mat.file_url, getattr(mat, "original_filename", None))
+        if mat.is_available != avail:
+            mat.is_available = avail
+            mat_audit_dirty = True
+        if not mat.original_filename and disp_name:
+            mat.original_filename = disp_name
+            mat_audit_dirty = True
+    if mat_audit_dirty:
+        db.commit()
+
     # Upgrade Previous Year Question Papers to authentic VTU 2025/2024 PDFs from VTUAdda
     real_papers_catalog = [
         {"title": "BCS501 Software Engineering & Project Management - Jan 2025 VTU Paper", "subj": se_sub, "year": "2025", "url": "/uploads/papers/JAN_2025_BCS501.pdf"},
