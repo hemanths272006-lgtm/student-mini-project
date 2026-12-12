@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   GraduationCap,
@@ -161,8 +161,11 @@ export const WelcomePage = () => {
 
       {/* Footer */}
       <footer className="border-t border-pink-100 py-5 text-center text-xs text-slate-500 bg-white/70 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
           <span>Student Performance Analytics • Autonomous Institute of Engineering & Technology</span>
+          <Link to="/privacy-policy" className="text-pink-600 hover:text-pink-700 font-medium hover:underline">
+            Privacy Policy
+          </Link>
         </div>
       </footer>
     </div>
