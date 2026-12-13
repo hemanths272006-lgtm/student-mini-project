@@ -54,6 +54,8 @@ pnpm-debug.log*
 # Local helper and batch scripts
 *.bat
 *.cmd
+*.apk
+*.aab
 .env.example
 .vercel
 

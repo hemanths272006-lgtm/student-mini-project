@@ -4,12 +4,15 @@
 [![React 18](https://img.shields.io/badge/Frontend-React%2018%20+%20Vite-61DAFB?style=flat&logo=react)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%20%2F%20SQLite-003B57?style=flat&logo=postgresql)](https://www.postgresql.org/)
+[![Android APK](https://img.shields.io/badge/Android%20APK-Download%20StudentMetrics.apk-ec4899?style=flat&logo=android)](https://github.com/hemanths272006-lgtm/student-mini-project/releases/latest/download/StudentMetrics.apk)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A complete, full-stack Academic Management & Student Learning Performance Analysis System built for VTU V Semester B.E. CSE featuring a **White & Gradient Pink Academic UI**, **Three Dedicated Portals (Admin, Lecturer, Student)**, **Individual Login Accounts with Salted PBKDF2 Password Hashing & JWT Sessions**, **1-Click Direct Portal Access (`Student`, `Teacher`, `Admin`)**, **Integrated BCS501 Study PDFs**, **Mon–Sat Weekly Timetable**, **Subject-Specific Online MCQ Tests**, **Subject-Wise Attendance Management**, **Study Proof Verification & Resubmission**, and **Automated Learner Classification** for 180+ students across Sections A, B, and C.
 
-- **Live Frontend**: [https://student-mini-project.vercel.app](https://student-mini-project.vercel.app)
-- **Live Backend API**: [https://student-mini-project-llpm.onrender.com](https://student-mini-project-llpm.onrender.com)
+- **Live Web App (Vercel)**: [https://student-mini-project.vercel.app](https://student-mini-project.vercel.app)
+- **Live Backend API (Render)**: [https://student-mini-project-llpm.onrender.com](https://student-mini-project-llpm.onrender.com)
+- **Download Android App (`StudentMetrics.apk`)**: [Direct APK Download](https://github.com/hemanths272006-lgtm/student-mini-project/releases/latest/download/StudentMetrics.apk) ([All Android Releases & `.aab`](https://github.com/hemanths272006-lgtm/student-mini-project/releases/tag/android-latest))
+- **Privacy Policy**: [https://student-mini-project.vercel.app/privacy-policy](https://student-mini-project.vercel.app/privacy-policy)
 
 ---
 
@@ -182,6 +185,20 @@ npm.cmd run dev
 | **Student** | `aarav.sharma@studentmetrics.edu` | `student123` | `/student` (USN: 1MS24CS001, Sec A) |
 
 *You can also register a brand new Student or Lecturer account on `/register` or use the **1-Click Direct Portal Access** buttons (**Student**, **Teacher**, **Admin**) directly on the `/login` page.*
+
+---
+
+## 📱 Android App (`StudentMetrics.apk` & Play Store Bundle)
+
+Install the native Android wrapper (`com.studentmetrics.vtu.app`, built automatically via Capacitor + GitHub Actions) directly on Android devices:
+
+- **Direct APK Download**: [Download StudentMetrics.apk](https://github.com/hemanths272006-lgtm/student-mini-project/releases/latest/download/StudentMetrics.apk)
+- **GitHub Releases (APK + Unsigned Play Store `.aab`)**: [android-latest release](https://github.com/hemanths272006-lgtm/student-mini-project/releases/tag/android-latest)
+- **Privacy Policy URL**: [https://student-mini-project.vercel.app/privacy-policy](https://student-mini-project.vercel.app/privacy-policy)
+
+1. Download **`StudentMetrics.apk`** on your Android phone (or tap **Download Android APK** on the `/welcome` or `/login` screen).
+2. Open the downloaded file and allow **Install unknown apps** if prompted.
+3. Launch **StudentMetrics** and sign in using any Admin, Lecturer, or Student account (or 1-Click Demo access).
 
 ---
 
