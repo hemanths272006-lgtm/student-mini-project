@@ -10,8 +10,12 @@ import {
   ArrowRight,
   AlertCircle,
   BookOpen,
-  ShieldCheck
+  ShieldCheck,
+  Download
 } from 'lucide-react';
+
+const APK_DOWNLOAD_URL =
+  'https://github.com/hemanths272006-lgtm/student-mini-project/releases/latest/download/StudentMetrics.apk';
 
 export const LoginPage = () => {
   const { login, loginWithGoogle, loginWithDemo } = useAuth();
@@ -328,10 +332,24 @@ export const LoginPage = () => {
               Create an Account
             </Link>
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 flex items-center justify-center gap-3 flex-wrap">
             <Link to="/welcome" className="hover:text-rose-600 transition-colors">
               ← Return to Welcome Page
             </Link>
+            {!window.Capacitor?.isNativePlatform?.() && (
+              <>
+                <span className="text-pink-300">•</span>
+                <a
+                  href={APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-pink-600 hover:text-rose-600 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download Android APK
+                </a>
+              </>
+            )}
           </p>
         </div>
 

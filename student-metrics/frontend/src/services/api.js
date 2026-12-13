@@ -6,11 +6,17 @@ const resolveApiBase = () => {
     return import.meta.env.VITE_API_URL;
   }
   if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
+    const { hostname: host, protocol, port } = window.location;
     if (host.endsWith('onrender.com')) {
       return '/api';
     }
-    if (host.endsWith('vercel.app')) {
+    // Native Capacitor APK / standalone HTTPS wrapper (https://localhost, capacitor://, or Vercel)
+    const isCapacitorNative =
+      Boolean(window.Capacitor?.isNativePlatform?.()) ||
+      protocol === 'capacitor:' ||
+      protocol === 'file:' ||
+      (host === 'localhost' && !port);
+    if (host.endsWith('vercel.app') || isCapacitorNative) {
       return 'https://student-mini-project-llpm.onrender.com/api';
     }
   }

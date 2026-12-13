@@ -8,8 +8,12 @@ import {
   ChevronRight,
   BarChart3,
   FileCheck2,
-  BookOpen
+  BookOpen,
+  Download
 } from 'lucide-react';
+
+const APK_DOWNLOAD_URL =
+  'https://github.com/hemanths272006-lgtm/student-mini-project/releases/latest/download/StudentMetrics.apk';
 
 export const WelcomePage = () => {
   const navigate = useNavigate();
@@ -106,6 +110,18 @@ export const WelcomePage = () => {
                 <span>Register as Student</span>
                 <ChevronRight className="w-4 h-4 text-rose-400" />
               </button>
+
+              {!window.Capacitor?.isNativePlatform?.() && (
+                <a
+                  href={APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-rose-50/90 hover:bg-pink-100 text-rose-700 font-semibold text-sm border border-pink-200 hover:border-pink-300 shadow-sm transition-all duration-200"
+                >
+                  <Download className="w-4 h-4 text-pink-600" />
+                  <span>Download Android APK</span>
+                </a>
+              )}
             </div>
           </div>
 

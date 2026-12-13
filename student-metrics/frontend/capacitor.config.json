@@ -1,0 +1,17 @@
+{
+  "appId": "com.studentmetrics.vtu.app",
+  "appName": "StudentMetrics",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "student-mini-project-llpm.onrender.com",
+      "student-mini-project.vercel.app",
+      "drive.google.com",
+      "*.googleusercontent.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

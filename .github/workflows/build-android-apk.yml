@@ -1,0 +1,79 @@
+name: Build Android APK & Bundle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'student-metrics/frontend/**'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: student-metrics/frontend/package-lock.json
+
+      - name: Set up Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses & install SDK platform
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" || true
+
+      - name: Install frontend dependencies & build production web bundle
+        working-directory: student-metrics/frontend
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Build Android APK & Play Store AAB
+        working-directory: student-metrics/frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleRelease --no-daemon
+
+      - name: Prepare release binaries
+        run: |
+          mkdir -p release-artifacts
+          cp student-metrics/frontend/android/app/build/outputs/apk/debug/app-debug.apk release-artifacts/StudentMetrics.apk
+          cp student-metrics/frontend/android/app/build/outputs/bundle/release/app-release.aab release-artifacts/StudentMetrics-unsigned.aab
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudentMetrics-Android
+          path: release-artifacts/*
+
+      - name: Publish StudentMetrics.apk to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: StudentMetrics Android App
+          body: |
+            Automated Android build of **Student Learning Performance Analysis System (StudentMetrics)**.
+            - **Direct phone install:** Download `StudentMetrics.apk`
+            - **Google Play upload bundle:** `StudentMetrics-unsigned.aab`
+          files: |
+            release-artifacts/StudentMetrics.apk
+            release-artifacts/StudentMetrics-unsigned.aab
