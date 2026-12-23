@@ -1,16 +1,9 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import {
-  GraduationCap,
-  TrendingUp,
-  ArrowRight,
-  ChevronRight,
-  BarChart3,
-  FileCheck2,
-  BookOpen,
-  Download
-} from 'lucide-react';
+import { LogoWordmark } from '../components/ui/LogoWordmark';
+import { Button } from '../components/ui/Button';
+import { CategoryBadge } from '../components/Badge';
 
 const APK_DOWNLOAD_URL =
   'https://github.com/hemanths272006-lgtm/student-mini-project/releases/latest/download/StudentMetrics.apk';
@@ -19,172 +12,281 @@ export const WelcomePage = () => {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
 
+  const handlePrimaryAction = () => {
+    if (!isAuthenticated || !user) {
+      navigate('/login');
+      return;
+    }
+    if (user.role === 'admin') navigate('/admin');
+    else if (user.role === 'lecturer') navigate('/lecturer');
+    else navigate('/student');
+  };
+
+  const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-pink-50/90 to-rose-100/90 text-slate-900 selection:bg-pink-500 selection:text-white relative overflow-hidden flex flex-col justify-between">
-      {/* Ambient Radial Pink Glows */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[850px] h-[460px] bg-gradient-to-b from-pink-300/30 via-rose-200/20 to-transparent blur-3xl pointer-events-none -z-10" />
-      <div className="absolute -top-32 -right-32 w-96 h-96 bg-rose-300/25 rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-pink-300/30 rounded-full blur-3xl pointer-events-none -z-10" />
+    <div className="min-h-screen bg-app text-ink flex flex-col">
+      {/* Top Institutional Navigation */}
+      <header className="bg-white border-b border-line sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+          <Link to="/welcome" className="shrink-0">
+            <LogoWordmark size={24} />
+          </Link>
 
-      {/* Top Navigation Bar */}
-      <header className="border-b border-pink-100 bg-white/80 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/welcome')}>
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-pink-500 via-rose-500 to-pink-400 flex items-center justify-center shadow-lg shadow-pink-500/25 border border-pink-300/50">
-              <GraduationCap className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight text-slate-900 block leading-tight">
-                Student Performance Analytics
-              </span>
-              <p className="text-xs text-slate-500 hidden sm:block">
-                Autonomous Institute of Engineering & Technology
-              </p>
-            </div>
-          </div>
+          <nav className="hidden md:flex items-center gap-6 text-sub font-medium text-ink-secondary">
+            <a href="#features" className="hover:text-ink transition-colors duration-150">
+              Features
+            </a>
+            <a href="#for-lecturers" className="hover:text-ink transition-colors duration-150">
+              For Lecturers
+            </a>
+            <a href="#for-students" className="hover:text-ink transition-colors duration-150">
+              For Students
+            </a>
+            <Link to="/privacy-policy" className="hover:text-ink transition-colors duration-150">
+              Privacy Policy
+            </Link>
+          </nav>
 
-          <div className="flex items-center gap-3">
-            {isAuthenticated && user ? (
-              <button
-                onClick={() => {
-                  if (user.role === 'admin') navigate('/admin');
-                  else if (user.role === 'lecturer') navigate('/lecturer');
-                  else navigate('/student');
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white text-sm font-medium transition-all shadow-md shadow-pink-500/25"
-              >
-                Go to Dashboard
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            ) : (
-              <>
-                <button
-                  onClick={() => navigate('/login')}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:text-rose-700 hover:bg-pink-50 rounded-xl transition-all border border-pink-200 bg-white"
-                >
-                  Sign In
-                </button>
-                <button
-                  onClick={() => navigate('/register')}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 rounded-xl transition-all shadow-md shadow-pink-500/25 hover:shadow-pink-500/40"
-                >
-                  Create Account
-                </button>
-              </>
-            )}
+          <div className="flex items-center gap-2 shrink-0">
+            <Button variant="secondary" size="sm" onClick={() => navigate('/register')} className="hidden sm:inline-flex">
+              Register
+            </Button>
+            <Button variant="primary" size="sm" onClick={handlePrimaryAction}>
+              {isAuthenticated ? 'Open portal' : 'Login'}
+            </Button>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 flex-1 flex flex-col justify-center">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      {/* Main Content */}
+      <main className="flex-1">
+        {/* Hero & Product Preview */}
+        <section className="bg-white border-b border-line">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 lg:py-16 grid lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-6 space-y-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+                Academic Management System
+              </p>
+              <h1 className="text-3xl sm:text-[34px] font-semibold text-ink leading-tight tracking-tight">
+                Track marks, attendance and learning progress for every student
+              </h1>
+              <p className="text-base text-ink-secondary leading-relaxed max-w-xl">
+                A unified portal for administrators, faculty, and VTU students to record
+                subject-wise attendance, run syllabus-scoped online tests, distribute study
+                materials, and classify learner cohorts accurately.
+              </p>
 
-          {/* Left Column: Branding, Tagline & Call-to-actions */}
-          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.15] text-slate-900">
-              Track Your Learning.{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-rose-500 to-pink-500">
-                Improve Your Future.
-              </span>
-            </h1>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Button variant="primary" size="lg" onClick={handlePrimaryAction}>
+                  {isAuthenticated ? 'Go to dashboard' : 'Login'}
+                </Button>
+                <Button variant="secondary" size="lg" onClick={() => navigate('/register')}>
+                  Register
+                </Button>
+              </div>
 
-            <p className="text-base sm:text-lg text-slate-600 max-w-xl mx-auto lg:mx-0 font-normal leading-relaxed">
-              Monitor academic performance, complete online assessments, and access personalized study resources across student, faculty, and admin portals.
-            </p>
-
-            {/* Main Action Buttons */}
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2">
-              <button
-                onClick={() => navigate('/login')}
-                className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-pink-600 hover:from-pink-600 hover:to-rose-600 text-white font-semibold text-base shadow-xl shadow-pink-500/30 hover:shadow-pink-500/45 transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0"
-              >
-                <span>Get Started</span>
-                <ArrowRight className="w-5 h-5" />
-              </button>
-
-              <button
-                onClick={() => navigate('/register')}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-white/90 hover:bg-pink-50 text-slate-700 hover:text-rose-700 font-medium text-base border border-pink-200 hover:border-pink-300 shadow-sm transition-all duration-200"
-              >
-                <span>Register as Student</span>
-                <ChevronRight className="w-4 h-4 text-rose-400" />
-              </button>
-
-              {!window.Capacitor?.isNativePlatform?.() && (
-                <a
-                  href={APK_DOWNLOAD_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-rose-50/90 hover:bg-pink-100 text-rose-700 font-semibold text-sm border border-pink-200 hover:border-pink-300 shadow-sm transition-all duration-200"
-                >
-                  <Download className="w-4 h-4 text-pink-600" />
-                  <span>Download Android APK</span>
-                </a>
+              {!isNative && (
+                <p className="text-xs text-ink-secondary pt-1">
+                  Android device?{' '}
+                  <a
+                    href={APK_DOWNLOAD_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-brand font-medium hover:underline"
+                  >
+                    Download Android APK (StudentMetrics.apk)
+                  </a>
+                </p>
               )}
             </div>
-          </div>
 
-          {/* Right Column: Clean Academic Overview Card */}
-          <div className="lg:col-span-5">
-            <div className="rounded-3xl p-6 sm:p-8 bg-white/85 border border-pink-100 backdrop-blur-2xl shadow-2xl shadow-pink-500/15">
-              <div className="flex items-center gap-3 mb-6 pb-4 border-b border-pink-100">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center shadow-md shadow-pink-500/20">
-                  <BarChart3 className="w-5 h-5 text-white" />
+            {/* Product Preview Built From Actual Portal Components */}
+            <div className="lg:col-span-6">
+              <div className="bg-app border border-line rounded-lg overflow-hidden">
+                <div className="h-9 bg-white border-b border-line px-4 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-ink">Lecturer Analytics — Section A</span>
+                  <span className="text-ink-secondary">Semester 5 CSE</span>
                 </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-slate-900">Academic Portal</h3>
-                  <p className="text-[11px] text-slate-500">Unified Learning & Evaluation</p>
-                </div>
-              </div>
+                <div className="p-4 space-y-3">
+                  <div className="bg-white border border-line rounded-lg grid grid-cols-3 divide-x divide-line">
+                    <div className="px-3 py-2.5">
+                      <div className="text-[11px] text-ink-secondary">Students</div>
+                      <div className="text-lg font-semibold text-ink tabular-nums">60</div>
+                    </div>
+                    <div className="px-3 py-2.5">
+                      <div className="text-[11px] text-ink-secondary">Avg. Attendance</div>
+                      <div className="text-lg font-semibold text-ink tabular-nums">86.4%</div>
+                    </div>
+                    <div className="px-3 py-2.5">
+                      <div className="text-[11px] text-ink-secondary">Pending Proofs</div>
+                      <div className="text-lg font-semibold text-ink tabular-nums">4</div>
+                    </div>
+                  </div>
 
-              <div className="space-y-3.5">
-                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-white to-pink-50/80 border border-pink-100 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-pink-100 border border-pink-200 flex items-center justify-center shrink-0">
-                    <TrendingUp className="w-4 h-4 text-rose-600" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-900">Performance Analytics</div>
-                    <div className="text-[11px] text-slate-500">Track semester marks, attendance & trends</div>
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-white to-rose-50/80 border border-pink-100 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-rose-100 border border-rose-200 flex items-center justify-center shrink-0">
-                    <FileCheck2 className="w-4 h-4 text-pink-600" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-900">Assessments & Study Proofs</div>
-                    <div className="text-[11px] text-slate-500">Take online MCQ tests & submit study logs</div>
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-white to-pink-50/80 border border-pink-100 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-pink-100 border border-pink-200 flex items-center justify-center shrink-0">
-                    <BookOpen className="w-4 h-4 text-rose-600" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-900">Personalized Resources</div>
-                    <div className="text-[11px] text-slate-500">Curated PDFs, Mon–Sat timetables & attendance</div>
+                  <div className="bg-white border border-line rounded-lg overflow-hidden">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="bg-surface-muted border-b border-line text-ink-secondary">
+                        <tr>
+                          <th className="py-2 px-3 font-medium">USN</th>
+                          <th className="py-2 px-3 font-medium">Student</th>
+                          <th className="py-2 px-3 font-medium text-right">Avg</th>
+                          <th className="py-2 px-3 font-medium">Category</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        <tr>
+                          <td className="py-2 px-3 font-mono text-ink-secondary">1MS24CS001</td>
+                          <td className="py-2 px-3 font-medium text-ink">Aarav Sharma</td>
+                          <td className="py-2 px-3 text-right tabular-nums">82.5%</td>
+                          <td className="py-2 px-3">
+                            <CategoryBadge category="Fast Learner" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="py-2 px-3 font-mono text-ink-secondary">1MS24CS014</td>
+                          <td className="py-2 px-3 font-medium text-ink">Meera Nair</td>
+                          <td className="py-2 px-3 text-right tabular-nums">64.0%</td>
+                          <td className="py-2 px-3">
+                            <CategoryBadge category="Average Learner" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="py-2 px-3 font-mono text-ink-secondary">1MS24CS029</td>
+                          <td className="py-2 px-3 font-medium text-ink">Rohan Kulkarni</td>
+                          <td className="py-2 px-3 text-right tabular-nums">44.5%</td>
+                          <td className="py-2 px-3">
+                            <CategoryBadge category="Slow Learner" />
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+        </section>
 
-        </div>
+        {/* 3-Row Institutional Feature List */}
+        <section id="features" className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+          <div className="mb-6">
+            <h2 className="text-xl font-semibold text-ink">Core academic workflows</h2>
+            <p className="text-sm text-ink-secondary mt-1">
+              Structured workflows built around separate permissions for administrators, lecturers, and students.
+            </p>
+          </div>
+
+          <div className="bg-white border border-line rounded-lg divide-y divide-line">
+            <div id="for-lecturers" className="p-5 sm:p-6 grid md:grid-cols-12 gap-4 items-start">
+              <div className="md:col-span-4">
+                <h3 className="text-base font-semibold text-ink">For Lecturers</h3>
+                <p className="text-xs text-ink-secondary mt-0.5">Assigned subject and section control</p>
+              </div>
+              <div className="md:col-span-8 text-sm text-ink-secondary leading-relaxed">
+                Record daily, weekly, and monthly attendance with duplicate session protection; enter
+                internal assessment marks; publish strict subject-only MCQ tests; upload module PDFs;
+                and review or reject student study proofs with written feedback.
+              </div>
+            </div>
+
+            <div id="for-students" className="p-5 sm:p-6 grid md:grid-cols-12 gap-4 items-start">
+              <div className="md:col-span-4">
+                <h3 className="text-base font-semibold text-ink">For Students</h3>
+                <p className="text-xs text-ink-secondary mt-0.5">Personal records and study resources</p>
+              </div>
+              <div className="md:col-span-8 text-sm text-ink-secondary leading-relaxed">
+                Check subject-wise attendance with automated below-75% alerts, inspect your Monday to
+                Saturday class schedule, complete timed subject tests with instant grading, preview and
+                download BCS501 module PDFs and question papers, and print your official report card.
+              </div>
+            </div>
+
+            <div className="p-5 sm:p-6 grid md:grid-cols-12 gap-4 items-start">
+              <div className="md:col-span-4">
+                <h3 className="text-base font-semibold text-ink">For Administration</h3>
+                <p className="text-xs text-ink-secondary mt-0.5">Institution-wide oversight and master setup</p>
+              </div>
+              <div className="md:col-span-8 text-sm text-ink-secondary leading-relaxed">
+                Manage 180+ student records with bulk CSV import, verify lecturer accounts and subject
+                allocations, configure master timetables with break periods across Sections A, B, and C,
+                and audit learning material availability across all subjects.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* How It Classifies Learners */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-14">
+          <div className="bg-white border border-line rounded-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-line">
+              <h2 className="text-base font-semibold text-ink">How it classifies learners</h2>
+              <p className="text-xs text-ink-secondary mt-0.5">
+                Classification is calculated automatically from each student&apos;s mean score across Tests 1–4 and all enrolled subjects.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-surface-muted border-b border-line text-xs text-ink-secondary">
+                  <tr>
+                    <th className="py-2.5 px-5 font-semibold">Category</th>
+                    <th className="py-2.5 px-5 font-semibold">Score threshold</th>
+                    <th className="py-2.5 px-5 font-semibold">Academic intervention</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line text-sm">
+                  <tr>
+                    <td className="py-3 px-5">
+                      <CategoryBadge category="Fast Learner" />
+                    </td>
+                    <td className="py-3 px-5 font-medium text-ink tabular-nums">Overall average ≥ 75%</td>
+                    <td className="py-3 px-5 text-ink-secondary">
+                      Recommended honors materials, advanced algorithmic tracks, and seminar problem sets.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-5">
+                      <CategoryBadge category="Average Learner" />
+                    </td>
+                    <td className="py-3 px-5 font-medium text-ink tabular-nums">50% ≤ Overall average &lt; 75%</td>
+                    <td className="py-3 px-5 text-ink-secondary">
+                      Recommended module textbooks, structured question banks, and targeted practice tests.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-5">
+                      <CategoryBadge category="Slow Learner" />
+                    </td>
+                    <td className="py-3 px-5 font-medium text-ink tabular-nums">Overall average &lt; 50%</td>
+                    <td className="py-3 px-5 text-ink-secondary">
+                      Flagged for faculty follow-up with remedial step-by-step guides and proof tracking.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-pink-100 py-5 text-center text-xs text-slate-500 bg-white/70 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-          <span>Student Performance Analytics • Autonomous Institute of Engineering & Technology</span>
-          <Link to="/privacy-policy" className="text-pink-600 hover:text-pink-700 font-medium hover:underline">
-            Privacy Policy
-          </Link>
+      {/* Plain Institutional Footer */}
+      <footer className="bg-white border-t border-line py-5 text-xs text-ink-secondary">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>
+            © {new Date().getFullYear()} Maharaja Institute of Technology Thandavapura • StudentMetrics
+          </span>
+          <div className="flex items-center gap-4">
+            <Link to="/privacy-policy" className="hover:text-ink hover:underline">
+              Privacy Policy
+            </Link>
+            <Link to="/login" className="hover:text-ink hover:underline">
+              Portal Login
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
   );
 };
+
 export default WelcomePage;

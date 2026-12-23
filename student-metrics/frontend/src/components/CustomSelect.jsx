@@ -1,16 +1,11 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, Check, Search, Loader2, AlertCircle, X } from 'lucide-react';
 
-/**
- * Professional custom accessible dropdown component (replaces native browser <select>).
- * Supports icons, sublabels/badges, keyboard navigation, search filtering,
- * loading/empty/error states, and smooth white + pink-accented transitions.
- */
 export default function CustomSelect({
   label,
   value,
   onChange,
-  options = [], // Array of { value, label, sublabel?, badge?, icon?: Component } or strings
+  options = [],
   placeholder = 'Select an option...',
   icon: TriggerIcon,
   searchable,
@@ -19,7 +14,7 @@ export default function CustomSelect({
   loading = false,
   error = '',
   clearable = false,
-  size = 'md', // 'sm' | 'md'
+  size = 'md',
   className = '',
   menuClassName = '',
   id,
@@ -79,7 +74,7 @@ export default function CustomSelect({
     } else {
       setQuery('');
     }
-  }, [open, showSearch]);
+  }, [open, showSearch, filteredOptions, value]);
 
   const handleSelect = (opt) => {
     if (disabled) return;
@@ -116,16 +111,12 @@ export default function CustomSelect({
     }
   };
 
-  const sizeStyles =
-    size === 'sm' ? 'px-3 py-1.5 text-xs rounded-xl' : 'px-3.5 py-2.5 text-sm rounded-xl';
+  const heightStyles = size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-sm';
 
   return (
     <div ref={containerRef} className={`relative ${className}`} onKeyDown={handleKeyDown}>
       {label && (
-        <label
-          htmlFor={id}
-          className="block text-xs font-semibold text-slate-600 mb-1.5 tracking-wide"
-        >
+        <label htmlFor={id} className="block text-sub font-medium text-ink mb-1">
           {label}
         </label>
       )}
@@ -137,29 +128,25 @@ export default function CustomSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => !disabled && setOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-2 bg-white border transition-all duration-150 text-left ${sizeStyles} ${
+        className={`w-full flex items-center justify-between gap-2 bg-white border rounded transition-colors duration-150 text-left ${heightStyles} ${
           error
-            ? 'border-rose-400 ring-2 ring-rose-100'
+            ? 'border-status-danger'
             : open
-            ? 'border-pink-400 ring-2 ring-pink-500/20 shadow-md shadow-pink-500/10'
-            : 'border-pink-200/80 hover:border-pink-300 shadow-xs'
-        } ${disabled ? 'opacity-60 cursor-not-allowed bg-slate-50' : 'cursor-pointer'}`}
+            ? 'border-brand'
+            : 'border-line-strong hover:border-ink-muted'
+        } ${disabled ? 'opacity-60 cursor-not-allowed bg-surface-muted' : 'cursor-pointer'}`}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {loading ? (
-            <Loader2 className="w-4 h-4 text-pink-500 animate-spin shrink-0" />
+            <Loader2 className="w-4 h-4 text-brand animate-spin shrink-0" />
           ) : (
-            TriggerIcon && <TriggerIcon className="w-4 h-4 text-pink-500 shrink-0" />
+            TriggerIcon && <TriggerIcon className="w-4 h-4 text-ink-secondary shrink-0" />
           )}
-          <span
-            className={`truncate font-medium ${
-              selectedOption ? 'text-slate-800' : 'text-slate-400'
-            }`}
-          >
+          <span className={`truncate ${selectedOption ? 'text-ink font-medium' : 'text-ink-muted'}`}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
           {selectedOption?.badge && (
-            <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-pink-50 text-rose-600 border border-pink-200">
+            <span className="shrink-0 text-xs font-medium px-1.5 py-0.5 rounded-sm bg-brand-tint text-brand border border-brand-border">
               {selectedOption.badge}
             </span>
           )}
@@ -174,22 +161,22 @@ export default function CustomSelect({
                 e.stopPropagation();
                 onChange?.('');
               }}
-              className="p-0.5 rounded hover:bg-pink-50 text-slate-400 hover:text-rose-600"
+              className="p-0.5 rounded hover:bg-surface-muted text-ink-muted hover:text-ink"
               title="Clear selection"
             >
               <X className="w-3.5 h-3.5" />
             </span>
           )}
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-              open ? 'rotate-180 text-pink-600' : ''
+            className={`w-4 h-4 text-ink-secondary transition-transform duration-150 ${
+              open ? 'rotate-180 text-brand' : ''
             }`}
           />
         </div>
       </button>
 
       {error && (
-        <p className="mt-1 flex items-center gap-1 text-xs text-rose-600 font-medium">
+        <p className="mt-1 flex items-center gap-1 text-xs text-status-danger">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           {error}
         </p>
@@ -198,12 +185,12 @@ export default function CustomSelect({
       {open && (
         <div
           role="listbox"
-          className={`absolute left-0 right-0 mt-1.5 z-50 bg-white rounded-2xl border border-pink-100 shadow-2xl shadow-pink-500/15 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150 ${menuClassName}`}
+          className={`absolute left-0 right-0 mt-1 z-50 bg-white rounded-lg border border-line shadow-popover overflow-hidden ${menuClassName}`}
         >
           {showSearch && (
-            <div className="p-2 border-b border-pink-100 bg-pink-50/40">
+            <div className="p-2 border-b border-line bg-surface-muted">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-pink-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   ref={searchInputRef}
                   type="text"
@@ -213,20 +200,20 @@ export default function CustomSelect({
                     setActiveIndex(0);
                   }}
                   placeholder={searchPlaceholder}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-pink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-400/40 text-slate-700 placeholder:text-slate-400"
+                  className="w-full h-8 pl-8 pr-2.5 text-xs bg-white border border-line-strong rounded text-ink placeholder:text-ink-muted focus:border-brand"
                 />
               </div>
             </div>
           )}
 
-          <div className="max-h-60 overflow-y-auto p-1.5 space-y-0.5">
+          <div className="max-h-60 overflow-y-auto p-1 space-y-0.5">
             {loading ? (
-              <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
-                <Loader2 className="w-4 h-4 animate-spin text-pink-500" />
+              <div className="py-5 flex items-center justify-center gap-2 text-xs text-ink-secondary">
+                <Loader2 className="w-4 h-4 animate-spin text-brand" />
                 <span>Loading options...</span>
               </div>
             ) : filteredOptions.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400">
+              <div className="py-5 text-center text-xs text-ink-secondary">
                 No matching options found
               </div>
             ) : (
@@ -243,28 +230,26 @@ export default function CustomSelect({
                     aria-selected={isSelected}
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() => handleSelect(opt)}
-                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all text-sm ${
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded text-left transition-colors duration-150 text-sm ${
                       isSelected
-                        ? 'bg-gradient-to-r from-pink-50 to-rose-50 text-rose-700 font-semibold border border-pink-200/80'
+                        ? 'bg-brand-tint text-brand font-medium'
                         : isActive
-                        ? 'bg-pink-50/60 text-slate-800'
-                        : 'text-slate-700 hover:bg-pink-50/50'
+                        ? 'bg-surface-muted text-ink'
+                        : 'text-ink hover:bg-surface-muted'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
                       {OptIcon && (
                         <OptIcon
                           className={`w-4 h-4 shrink-0 ${
-                            isSelected ? 'text-rose-600' : 'text-slate-400'
+                            isSelected ? 'text-brand' : 'text-ink-secondary'
                           }`}
                         />
                       )}
                       <div className="min-w-0">
                         <div className="truncate leading-snug">{opt.label}</div>
                         {opt.sublabel && (
-                          <div className="text-[11px] text-slate-400 truncate">
-                            {opt.sublabel}
-                          </div>
+                          <div className="text-xs text-ink-secondary truncate">{opt.sublabel}</div>
                         )}
                       </div>
                     </div>
@@ -272,16 +257,16 @@ export default function CustomSelect({
                     <div className="flex items-center gap-1.5 shrink-0">
                       {opt.badge && (
                         <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
+                          className={`text-xs font-medium px-1.5 py-0.5 rounded-sm border ${
                             isSelected
-                              ? 'bg-white text-rose-600 border-pink-200'
-                              : 'bg-slate-50 text-slate-500 border-slate-200'
+                              ? 'bg-white text-brand border-brand-border'
+                              : 'bg-surface-muted text-ink-secondary border-line'
                           }`}
                         >
                           {opt.badge}
                         </span>
                       )}
-                      {isSelected && <Check className="w-4 h-4 text-rose-600 shrink-0" />}
+                      {isSelected && <Check className="w-4 h-4 text-brand shrink-0" />}
                     </div>
                   </button>
                 );

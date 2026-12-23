@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
@@ -50,13 +50,36 @@ import { StudentReportCard } from './pages/student/StudentReportCard';
 // Shared Detailed Printable Student Report
 import StudentReport from './pages/StudentReport';
 
+const ROUTE_TITLES = {
+  '/welcome': 'StudentMetrics — Academic Performance & Learning Portal',
+  '/login': 'Sign in — StudentMetrics',
+  '/register': 'Create account — StudentMetrics',
+  '/forgot-password': 'Forgot password — StudentMetrics',
+  '/reset-password': 'Reset password — StudentMetrics',
+  '/privacy-policy': 'Privacy Policy — StudentMetrics',
+};
+
+function RouteTitleManager() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (ROUTE_TITLES[pathname]) {
+      document.title = ROUTE_TITLES[pathname];
+    } else if (pathname.startsWith('/report')) {
+      document.title = 'Student Performance Report — StudentMetrics';
+    }
+  }, [pathname]);
+  return null;
+}
+
 // Root Redirect component based on authenticated role
 function RootRedirect() {
   const { user, isAuthenticated, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-white via-pink-50 to-rose-100">
-        <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin"></div>
+      <div className="min-h-screen flex items-center justify-center bg-app">
+        <div className="bg-white border border-line rounded-lg px-6 py-4 text-sub text-ink-secondary">
+          Loading workspace...
+        </div>
       </div>
     );
   }
@@ -69,6 +92,7 @@ function RootRedirect() {
 export default function App() {
   return (
     <Router>
+      <RouteTitleManager />
       <AuthProvider>
         <Routes>
           {/* Public Welcome and Auth Routes */}
@@ -94,7 +118,7 @@ export default function App() {
             path="/report/:id"
             element={
               <ProtectedRoute allowedRoles={['admin', 'lecturer']}>
-                <div className="min-h-screen bg-gradient-to-br from-white via-pink-50/85 to-rose-100/90 p-6 md:p-8">
+                <div className="min-h-screen bg-app p-4 sm:p-6">
                   <StudentReport />
                 </div>
               </ProtectedRoute>
@@ -104,7 +128,7 @@ export default function App() {
             path="/reports/:id"
             element={
               <ProtectedRoute allowedRoles={['admin', 'lecturer']}>
-                <div className="min-h-screen bg-gradient-to-br from-white via-pink-50/85 to-rose-100/90 p-6 md:p-8">
+                <div className="min-h-screen bg-app p-4 sm:p-6">
                   <StudentReport />
                 </div>
               </ProtectedRoute>

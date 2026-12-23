@@ -2,37 +2,33 @@ import React from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
 export function CategoryBadge({ category, size = 'sm' }) {
-  const isLg = size === 'lg';
-  const baseClasses = isLg
-    ? 'px-3.5 py-1.5 text-sm font-semibold rounded-full inline-flex items-center gap-2 border'
-    : 'px-2.5 py-1 text-xs font-semibold rounded-full inline-flex items-center gap-1.5 border';
+  const baseClasses =
+    size === 'lg'
+      ? 'px-2.5 py-1 text-sub font-medium rounded-sm inline-flex items-center border whitespace-nowrap'
+      : 'px-2 py-0.5 text-xs font-medium rounded-sm inline-flex items-center border whitespace-nowrap';
 
   switch (category) {
     case 'Fast Learner':
       return (
-        <span className={`${baseClasses} bg-emerald-50 text-emerald-700 border-emerald-200`}>
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span className={`${baseClasses} bg-status-success-bg text-status-success border-status-success-border`}>
           Fast Learner
         </span>
       );
     case 'Average Learner':
       return (
-        <span className={`${baseClasses} bg-blue-50 text-blue-700 border-blue-200`}>
-          <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+        <span className={`${baseClasses} bg-status-warning-bg text-status-warning border-status-warning-border`}>
           Average Learner
         </span>
       );
     case 'Slow Learner':
       return (
-        <span className={`${baseClasses} bg-rose-50 text-rose-700 border-rose-200`}>
-          <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+        <span className={`${baseClasses} bg-status-danger-bg text-status-danger border-status-danger-border`}>
           Slow Learner
         </span>
       );
     default:
       return (
-        <span className={`${baseClasses} bg-slate-100 text-slate-700 border-slate-200`}>
-          <span className="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span className={`${baseClasses} bg-surface-muted text-ink-secondary border-line`}>
           {category || 'Unclassified'}
         </span>
       );
@@ -43,26 +39,25 @@ export function TrendBadge({ trend, showLabel = true }) {
   switch (trend) {
     case 'Improving':
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-          <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-status-success bg-status-success-bg px-2 py-0.5 rounded-sm border border-status-success-border whitespace-nowrap">
+          <TrendingUp className="w-3 h-3" />
           {showLabel && 'Improving'}
         </span>
       );
     case 'Declining':
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-          <TrendingDown className="w-3.5 h-3.5 text-rose-600" />
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-status-danger bg-status-danger-bg px-2 py-0.5 rounded-sm border border-status-danger-border whitespace-nowrap">
+          <TrendingDown className="w-3 h-3" />
           {showLabel && 'Declining'}
         </span>
       );
     case 'Consistent':
     default:
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-          <Minus className="w-3.5 h-3.5 text-slate-500" />
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary bg-surface-muted px-2 py-0.5 rounded-sm border border-line whitespace-nowrap">
+          <Minus className="w-3 h-3" />
           {showLabel && 'Consistent'}
         </span>
       );
   }
 }
-
