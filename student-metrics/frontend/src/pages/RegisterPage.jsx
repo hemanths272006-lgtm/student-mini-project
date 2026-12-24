@@ -99,7 +99,7 @@ export const RegisterPage = () => {
 
   return (
     <div className="min-h-screen bg-app text-ink flex flex-col justify-center items-center px-4 py-8">
-      <div className="w-full max-w-md space-y-5">
+      <main className="w-full max-w-md space-y-5">
         <div className="flex items-center justify-between">
           <Link to="/welcome">
             <LogoWordmark size={24} />
@@ -297,7 +297,7 @@ export const RegisterPage = () => {
               <div className="w-full border-t border-line" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-white px-2.5 text-ink-muted">Or</span>
+              <span className="bg-white px-2.5 text-ink-secondary">Or</span>
             </div>
           </div>
 
@@ -305,7 +305,7 @@ export const RegisterPage = () => {
             Continue with Google
           </Button>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

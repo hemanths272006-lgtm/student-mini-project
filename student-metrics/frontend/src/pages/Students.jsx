@@ -1,42 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Search,
-  Filter,
-  Plus,
-  Eye,
-  Edit2,
-  Trash2,
-  Download,
-  Upload,
-  ChevronLeft,
-  ChevronRight,
-  RefreshCw,
-  Sparkles
-} from 'lucide-react';
+import { Search, Plus, Eye, Edit2, Trash2, Download, Upload } from 'lucide-react';
 import { CategoryBadge, TrendBadge } from '../components/Badge';
 import StudentModal from '../components/StudentModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
 import CSVImportModal from '../components/CSVImportModal';
 import CustomSelect from '../components/CustomSelect';
 import { StudentService } from '../services/api';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { TableContainer, Table, Thead, Th, Tbody, Tr, Td, Pagination } from '../components/ui/Table';
+import { EmptyState, SkeletonTable } from '../components/ui/EmptyState';
 
 export default function Students() {
   const navigate = useNavigate();
 
-  // Data states
   const [students, setStudents] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 15, total_pages: 1 });
   const [loading, setLoading] = useState(true);
 
-  // Filter & Search states
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSection, setSelectedSection] = useState('All');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [sortBy, setSortBy] = useState('usn');
   const [sortOrder, setSortOrder] = useState('asc');
 
-  // Modals
   const [isAddEditOpen, setIsAddEditOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -79,10 +67,10 @@ export default function Students() {
   const handleSaveStudent = async (studentData) => {
     if (editingStudent) {
       await StudentService.updateStudent(editingStudent.id, studentData);
-      showNotification('Student records updated successfully!');
+      showNotification('Student records updated.');
     } else {
       await StudentService.createStudent(studentData);
-      showNotification('New student registered successfully!');
+      showNotification('New student added.');
     }
     fetchStudents(pagination.page);
   };
@@ -92,7 +80,7 @@ export default function Students() {
     setActionLoading(true);
     try {
       await StudentService.deleteStudent(deletingStudent.id);
-      showNotification(`Student ${deletingStudent.name} deleted successfully.`);
+      showNotification(`Deleted ${deletingStudent.name}.`);
       setIsDeleteOpen(false);
       setDeletingStudent(null);
       fetchStudents(pagination.page);
@@ -119,301 +107,227 @@ export default function Students() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner & Header */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Student Management</h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-              {pagination.total} Students
-            </span>
+            <h2 className="text-xl font-semibold text-ink">Students</h2>
+            <Badge tone="neutral">{pagination.total} enrolled</Badge>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Search, filter, update marks, and inspect continuous learning evaluations.
+          <p className="text-sub text-ink-secondary mt-0.5">
+            Search, filter, update assessment marks, and inspect individual performance reports.
           </p>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => setIsImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors shadow-2xs"
-          >
-            <Upload className="w-4 h-4 text-slate-600" />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
+            <Upload className="w-4 h-4" />
             <span>Import CSV</span>
-          </button>
-
-          <button
-            onClick={() => window.open(StudentService.getExportCSVUrl(), '_blank')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors shadow-2xs"
-          >
-            <Download className="w-4 h-4 text-slate-600" />
+          </Button>
+          <Button variant="secondary" onClick={() => window.open(StudentService.getExportCSVUrl(), '_blank')}>
+            <Download className="w-4 h-4" />
             <span>Export CSV</span>
-          </button>
-
-          <button
+          </Button>
+          <Button
             onClick={() => {
               setEditingStudent(null);
               setIsAddEditOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm shadow-blue-500/20 transition-all"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Student</span>
-          </button>
+            <span>Add student</span>
+          </Button>
         </div>
       </div>
 
-      {/* Success Notification */}
       {successMsg && (
-        <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium rounded-xl flex items-center justify-between shadow-2xs animate-fade-in">
+        <div className="px-4 py-2.5 bg-status-success-bg border border-status-success-border text-status-success text-sub rounded flex items-center justify-between">
           <span>{successMsg}</span>
-          <button onClick={() => setSuccessMsg('')} className="text-emerald-600 hover:text-emerald-900 font-bold">×</button>
+          <button type="button" onClick={() => setSuccessMsg('')} className="text-xs underline">
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          {/* Search Box */}
-          <form onSubmit={handleSearchSubmit} className="md:col-span-5 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+      {/* Filter Bar */}
+      <div className="bg-white rounded-lg border border-line p-3.5 grid grid-cols-1 md:grid-cols-12 gap-3">
+        <form onSubmit={handleSearchSubmit} className="md:col-span-5 flex gap-2">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               placeholder="Search by student name or USN..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-20 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-            />
-            <button
-              type="submit"
-              className="absolute right-1.5 top-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold rounded-lg transition-colors"
-            >
-              Search
-            </button>
-          </form>
-
-          {/* Section Filter */}
-          <div className="md:col-span-2">
-            <CustomSelect
-              size="sm"
-              value={selectedSection}
-              onChange={setSelectedSection}
-              options={[
-                { value: 'All', label: 'All Sections (A, B, C)' },
-                { value: 'A', label: 'Section A' },
-                { value: 'B', label: 'Section B' },
-                { value: 'C', label: 'Section C' },
-              ]}
+              className="w-full h-9 pl-8 pr-3 text-sm bg-white border border-line-strong rounded focus:border-brand"
             />
           </div>
+          <Button type="submit" variant="secondary">
+            Search
+          </Button>
+        </form>
 
-          {/* Category Filter */}
-          <div className="md:col-span-3">
-            <CustomSelect
-              size="sm"
-              value={selectedCategory}
-              onChange={setSelectedCategory}
-              options={[
-                { value: 'All', label: 'All Learner Categories' },
-                { value: 'Fast Learner', label: 'Fast Learners (≥ 75%)' },
-                { value: 'Average Learner', label: 'Average Learners (50 - 74%)' },
-                { value: 'Slow Learner', label: 'Slow Learners (< 50%)' },
-              ]}
-            />
-          </div>
+        <div className="md:col-span-2">
+          <CustomSelect
+            value={selectedSection}
+            onChange={setSelectedSection}
+            options={[
+              { value: 'All', label: 'All Sections' },
+              { value: 'A', label: 'Section A' },
+              { value: 'B', label: 'Section B' },
+              { value: 'C', label: 'Section C' },
+            ]}
+          />
+        </div>
 
-          {/* Sort By */}
-          <div className="md:col-span-2">
-            <CustomSelect
-              size="sm"
-              value={`${sortBy}-${sortOrder}`}
-              onChange={(val) => {
-                const [sb, so] = val.split('-');
-                setSortBy(sb);
-                setSortOrder(so);
-              }}
-              options={[
-                { value: 'usn-asc', label: 'USN (Ascending)' },
-                { value: 'usn-desc', label: 'USN (Descending)' },
-                { value: 'overall_average-desc', label: 'Marks: High to Low' },
-                { value: 'overall_average-asc', label: 'Marks: Low to High' },
-                { value: 'name-asc', label: 'Name: A to Z' },
-                { value: 'attendance-desc', label: 'Attendance: High to Low' },
-              ]}
-            />
-          </div>
+        <div className="md:col-span-3">
+          <CustomSelect
+            value={selectedCategory}
+            onChange={setSelectedCategory}
+            options={[
+              { value: 'All', label: 'All Categories' },
+              { value: 'Fast Learner', label: 'Fast Learners (≥ 75%)' },
+              { value: 'Average Learner', label: 'Average Learners (50–74%)' },
+              { value: 'Slow Learner', label: 'Slow Learners (< 50%)' },
+            ]}
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <CustomSelect
+            value={`${sortBy}-${sortOrder}`}
+            onChange={(val) => {
+              const [sb, so] = val.split('-');
+              setSortBy(sb);
+              setSortOrder(so);
+            }}
+            options={[
+              { value: 'usn-asc', label: 'USN (A–Z)' },
+              { value: 'usn-desc', label: 'USN (Z–A)' },
+              { value: 'overall_average-desc', label: 'Marks (High–Low)' },
+              { value: 'overall_average-asc', label: 'Marks (Low–High)' },
+              { value: 'name-asc', label: 'Name (A–Z)' },
+              { value: 'attendance-desc', label: 'Attendance (High–Low)' },
+            ]}
+          />
         </div>
       </div>
 
-      {/* Students Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-2">
-            <RefreshCw className="w-6 h-6 text-blue-600 animate-spin" />
-            <p className="text-xs font-semibold text-slate-500">Retrieving student records...</p>
-          </div>
-        ) : students.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-sm font-bold text-slate-700">No students found matching your criteria</p>
-            <p className="text-xs text-slate-400 mt-1">Try clearing filters or search terms</p>
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedSection('All');
-                setSelectedCategory('All');
-                fetchStudents(1);
-              }}
-              className="mt-4 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
-            >
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
-                  <th className="py-3.5 px-4">USN / ID</th>
-                  <th className="py-3.5 px-4">Student Name</th>
-                  <th className="py-3.5 px-4">Section</th>
-                  <th className="py-3.5 px-4">Attendance</th>
-                  <th className="py-3.5 px-4">Overall Avg</th>
-                  <th className="py-3.5 px-4">Category</th>
-                  <th className="py-3.5 px-4">Trend</th>
-                  <th className="py-3.5 px-4">Strongest / Weakest</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {students.map((student) => (
-                  <tr key={student.id} className="hover:bg-blue-50/30 transition-colors">
-                    {/* USN */}
-                    <td className="py-3 px-4 font-mono font-semibold text-slate-900">
-                      <div>{student.usn}</div>
-                      <span className="text-[10px] text-slate-400 font-normal">{student.student_id}</span>
-                    </td>
+      {/* Table */}
+      {loading ? (
+        <SkeletonTable rows={8} cols={8} />
+      ) : students.length === 0 ? (
+        <EmptyState
+          message="No students match your current search or filters."
+          actionLabel="Reset filters"
+          onAction={() => {
+            setSearchTerm('');
+            setSelectedSection('All');
+            setSelectedCategory('All');
+            fetchStudents(1);
+          }}
+        />
+      ) : (
+        <TableContainer>
+          <Table>
+            <Thead>
+              <tr>
+                <Th>USN</Th>
+                <Th>Student</Th>
+                <Th>Section</Th>
+                <Th align="right">Attendance</Th>
+                <Th align="right">Overall avg</Th>
+                <Th>Category</Th>
+                <Th>Trend</Th>
+                <Th>Strongest / Weakest</Th>
+                <Th align="right">Actions</Th>
+              </tr>
+            </Thead>
+            <Tbody>
+              {students.map((student) => (
+                <Tr key={student.id}>
+                  <Td className="font-mono text-xs text-ink-secondary whitespace-nowrap">
+                    <div>{student.usn}</div>
+                    <span className="text-[11px] text-ink-muted">{student.student_id}</span>
+                  </Td>
+                  <Td>
+                    <div className="font-medium text-ink">{student.name}</div>
+                    <div className="text-xs text-ink-secondary">Semester {student.semester}</div>
+                  </Td>
+                  <Td>
+                    <Badge tone="neutral">Sec {student.section}</Badge>
+                  </Td>
+                  <Td numeric>
+                    <span className={student.attendance < 75 ? 'text-status-danger font-medium' : 'text-ink'}>
+                      {student.attendance}%
+                    </span>
+                  </Td>
+                  <Td numeric className="font-semibold">
+                    {student.overall_average}%
+                  </Td>
+                  <Td>
+                    <CategoryBadge category={student.category} />
+                  </Td>
+                  <Td>
+                    <TrendBadge trend={student.trend} />
+                  </Td>
+                  <Td>
+                    <div className="text-xs leading-tight max-w-[130px] truncate">
+                      <span className="text-status-success block truncate">+ {student.highest_subject}</span>
+                      <span className="text-status-danger block truncate">- {student.lowest_subject}</span>
+                    </div>
+                  </Td>
+                  <Td align="right">
+                    <div className="inline-flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate(`/reports/${student.id}`)}
+                        title="View report"
+                        aria-label={`View report for ${student.name}`}
+                      >
+                        <Eye className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditModal(student)}
+                        title="Edit student"
+                        aria-label={`Edit ${student.name}`}
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setDeletingStudent(student);
+                          setIsDeleteOpen(true);
+                        }}
+                        className="hover:text-status-danger hover:bg-status-danger-bg"
+                        title="Delete student"
+                        aria-label={`Delete ${student.name}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </Td>
+                </Tr>
+              ))}
+            </Tbody>
+          </Table>
 
-                    {/* Name */}
-                    <td className="py-3 px-4">
-                      <span className="font-bold text-slate-900 block">{student.name}</span>
-                      <span className="text-[10px] text-slate-400">Sem {student.semester}</span>
-                    </td>
+          <Pagination
+            page={pagination.page}
+            totalPages={pagination.total_pages}
+            totalItems={pagination.total}
+            pageSize={pagination.limit}
+            onPageChange={(p) => fetchStudents(p)}
+          />
+        </TableContainer>
+      )}
 
-                    {/* Section */}
-                    <td className="py-3 px-4">
-                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 text-slate-800 font-bold text-xs border border-slate-200">
-                        {student.section}
-                      </span>
-                    </td>
-
-                    {/* Attendance */}
-                    <td className="py-3 px-4 font-semibold">
-                      <div className="flex items-center gap-1.5">
-                        <span className={student.attendance < 75 ? 'text-rose-600 font-bold' : 'text-slate-800'}>
-                          {student.attendance}%
-                        </span>
-                        {student.attendance < 75 && (
-                          <span className="text-[9px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-bold">
-                            Low
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Overall Average */}
-                    <td className="py-3 px-4">
-                      <span className="text-sm font-extrabold text-slate-900">{student.overall_average}%</span>
-                    </td>
-
-                    {/* Category */}
-                    <td className="py-3 px-4">
-                      <CategoryBadge category={student.category} />
-                    </td>
-
-                    {/* Trend */}
-                    <td className="py-3 px-4">
-                      <TrendBadge trend={student.trend} />
-                    </td>
-
-                    {/* Strongest / Weakest */}
-                    <td className="py-3 px-4">
-                      <div className="text-[11px] leading-tight">
-                        <span className="text-emerald-700 font-semibold block">▲ {student.highest_subject}</span>
-                        <span className="text-rose-600 font-medium block mt-0.5">▼ {student.lowest_subject}</span>
-                      </div>
-                    </td>
-
-                    {/* Actions */}
-                    <td className="py-3 px-4 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          onClick={() => navigate(`/reports/${student.id}`)}
-                          className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-100 transition-colors"
-                          title="View Performance Report"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => openEditModal(student)}
-                          className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
-                          title="Edit Student & Marks"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setDeletingStudent(student);
-                            setIsDeleteOpen(true);
-                          }}
-                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100 transition-colors"
-                          title="Delete Student"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Pagination Controls */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <div>
-            Showing <strong className="text-slate-800">{((pagination.page - 1) * pagination.limit) + 1}</strong> to{' '}
-            <strong className="text-slate-800">
-              {Math.min(pagination.page * pagination.limit, pagination.total)}
-            </strong>{' '}
-            of <strong className="text-slate-800">{pagination.total}</strong> students
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => fetchStudents(pagination.page - 1)}
-              disabled={pagination.page <= 1}
-              className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition-colors"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" /> Previous
-            </button>
-            <span className="px-2 font-bold text-slate-700">
-              Page {pagination.page} of {pagination.total_pages}
-            </span>
-            <button
-              onClick={() => fetchStudents(pagination.page + 1)}
-              disabled={pagination.page >= pagination.total_pages}
-              className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition-colors"
-            >
-              Next <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Modals */}
       <StudentModal
         isOpen={isAddEditOpen}
         onClose={() => setIsAddEditOpen(false)}
@@ -433,11 +347,10 @@ export default function Students() {
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
         onImportSuccess={() => {
-          showNotification('CSV imported successfully!');
+          showNotification('CSV imported successfully.');
           fetchStudents(1);
         }}
       />
     </div>
   );
 }
-

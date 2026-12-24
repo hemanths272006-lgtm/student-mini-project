@@ -1,32 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { LecturerService } from '../../services/api';
-import {
-  Award,
-  TrendingUp,
-  AlertTriangle,
-  Users,
-  Search,
-  Filter,
-  ArrowUpDown,
-  Download,
-  Eye,
-  CheckCircle2
-} from 'lucide-react';
+import { Search, ArrowUpDown, Download, Eye } from 'lucide-react';
 import CustomSelect from '../../components/CustomSelect';
+import { CategoryBadge, TrendBadge } from '../../components/Badge';
+import { Button } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { StatRow, StatBlock } from '../../components/ui/StatBlock';
+import { TableContainer, Table, Thead, Th, Tbody, Tr, Td } from '../../components/ui/Table';
+import { EmptyState, SkeletonTable } from '../../components/ui/EmptyState';
 
 export const LecturerClassification = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  // Read category from URL query or default to 'All'
   const currentCategory = searchParams.get('category') || 'All';
   const currentSection = searchParams.get('section') || '';
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState('marks_desc'); // marks_desc, marks_asc, attendance_desc, attendance_asc
+  const [sortBy, setSortBy] = useState('marks_desc');
 
   useEffect(() => {
     loadClassificationData();
@@ -36,12 +30,8 @@ export const LecturerClassification = () => {
     try {
       setLoading(true);
       const params = {};
-      if (currentCategory && currentCategory !== 'All') {
-        params.category = currentCategory;
-      }
-      if (currentSection) {
-        params.section = currentSection;
-      }
+      if (currentCategory && currentCategory !== 'All') params.category = currentCategory;
+      if (currentSection) params.section = currentSection;
       const res = await LecturerService.getLearnerClassification(params);
       setData(res);
     } catch (err) {
@@ -65,9 +55,7 @@ export const LecturerClassification = () => {
     setSearchParams(newParams);
   };
 
-  // Filter & sort students in memory
   let students = data?.students || [];
-
   if (search.trim()) {
     const q = search.toLowerCase();
     students = students.filter(
@@ -96,13 +84,11 @@ export const LecturerClassification = () => {
       s.category,
       s.trend,
       `"${s.highest_subject || ''}"`,
-      `"${s.lowest_subject || ''}"`
+      `"${s.lowest_subject || ''}"`,
     ]);
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', encodeURI(csvContent));
     link.setAttribute('download', `Learner_Classification_${currentCategory}_Section_${currentSection || 'All'}.csv`);
     document.body.appendChild(link);
     link.click();
@@ -112,137 +98,84 @@ export const LecturerClassification = () => {
   const summary = data?.summary || { total: 0, fast: 0, average: 0, slow: 0 };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Learner Classification & Analytics</h2>
-          <p className="text-sm text-slate-500">
-            Interactive student categorization based on continuous assessment averages (&ge;75% Fast, 50-74% Average, &lt;50% Slow).
+          <h2 className="text-xl font-semibold text-ink">Learner analytics</h2>
+          <p className="text-sub text-ink-secondary">
+            Filter cohorts by Fast (≥75%), Average (50–74%), or Slow (&lt;50%) learner classification.
           </p>
         </div>
-        <button
-          onClick={exportCSV}
-          disabled={students.length === 0}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-all shadow-sm disabled:opacity-50"
-        >
-          <Download className="w-4 h-4 text-slate-500" />
-          <span>Export Filtered List (CSV)</span>
-        </button>
+        <Button variant="secondary" onClick={exportCSV} disabled={students.length === 0}>
+          <Download className="w-4 h-4" />
+          <span>Export CSV</span>
+        </Button>
       </div>
 
-      {/* 3 Clickable Learner Cards + All Card */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* All Learners */}
-        <div
+      {/* Interactive Cohort Stat Bar */}
+      <StatRow>
+        <StatBlock
+          label="All students"
+          value={summary.total}
+          delta={currentCategory === 'All' ? 'Selected' : 'Filter'}
+          deltaTone={currentCategory === 'All' ? 'brand' : 'neutral'}
           onClick={() => handleCategorySelect('All')}
-          className={`p-5 rounded-2xl border-2 transition-all cursor-pointer ${
-            currentCategory === 'All'
-              ? 'border-slate-800 bg-slate-900 text-white shadow-lg'
-              : 'border-slate-200 bg-white hover:border-slate-400 text-slate-800'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs uppercase font-semibold tracking-wider">All Students</span>
-            <Users className="w-5 h-5" />
-          </div>
-          <h4 className="text-3xl font-extrabold mt-2">{summary.total}</h4>
-          <p className={`text-xs mt-2 ${currentCategory === 'All' ? 'text-slate-300' : 'text-slate-500'}`}>
-            Complete student cohort
-          </p>
-        </div>
-
-        {/* Fast Learners (>= 75%) */}
-        <div
+          className={currentCategory === 'All' ? 'bg-brand-tint/50' : ''}
+        />
+        <StatBlock
+          label="Fast learners (≥75%)"
+          value={summary.fast}
+          delta={currentCategory === 'Fast' ? 'Selected' : 'Filter'}
+          deltaTone="success"
           onClick={() => handleCategorySelect('Fast')}
-          className={`p-5 rounded-2xl border-2 transition-all cursor-pointer ${
-            currentCategory === 'Fast'
-              ? 'border-emerald-600 bg-emerald-600 text-white shadow-lg shadow-emerald-600/30'
-              : 'border-emerald-200 bg-emerald-50/40 hover:border-emerald-500 text-emerald-950'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs uppercase font-semibold tracking-wider">Fast Learners</span>
-            <Award className="w-5 h-5" />
-          </div>
-          <h4 className="text-3xl font-extrabold mt-2">{summary.fast}</h4>
-          <p className={`text-xs mt-2 ${currentCategory === 'Fast' ? 'text-emerald-100' : 'text-emerald-700'}`}>
-            Average &ge; 75%
-          </p>
-        </div>
-
-        {/* Average Learners (50% - 74%) */}
-        <div
+          className={currentCategory === 'Fast' ? 'bg-status-success-bg/60' : ''}
+        />
+        <StatBlock
+          label="Average (50–74%)"
+          value={summary.average}
+          delta={currentCategory === 'Average' ? 'Selected' : 'Filter'}
+          deltaTone="warning"
           onClick={() => handleCategorySelect('Average')}
-          className={`p-5 rounded-2xl border-2 transition-all cursor-pointer ${
-            currentCategory === 'Average'
-              ? 'border-blue-600 bg-blue-600 text-white shadow-lg shadow-blue-600/30'
-              : 'border-blue-200 bg-blue-50/40 hover:border-blue-500 text-blue-950'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs uppercase font-semibold tracking-wider">Average Learners</span>
-            <TrendingUp className="w-5 h-5" />
-          </div>
-          <h4 className="text-3xl font-extrabold mt-2">{summary.average}</h4>
-          <p className={`text-xs mt-2 ${currentCategory === 'Average' ? 'text-blue-100' : 'text-blue-700'}`}>
-            50% &le; Average &lt; 75%
-          </p>
-        </div>
-
-        {/* Slow Learners (< 50%) */}
-        <div
+          className={currentCategory === 'Average' ? 'bg-status-warning-bg/60' : ''}
+        />
+        <StatBlock
+          label="Slow learners (<50%)"
+          value={summary.slow}
+          delta={currentCategory === 'Slow' ? 'Selected' : 'Filter'}
+          deltaTone="danger"
           onClick={() => handleCategorySelect('Slow')}
-          className={`p-5 rounded-2xl border-2 transition-all cursor-pointer ${
-            currentCategory === 'Slow'
-              ? 'border-red-600 bg-red-600 text-white shadow-lg shadow-red-600/30'
-              : 'border-red-200 bg-red-50/40 hover:border-red-500 text-red-950'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs uppercase font-semibold tracking-wider">Slow Learners</span>
-            <AlertTriangle className="w-5 h-5" />
-          </div>
-          <h4 className="text-3xl font-extrabold mt-2">{summary.slow}</h4>
-          <p className={`text-xs mt-2 ${currentCategory === 'Slow' ? 'text-red-100' : 'text-red-700'}`}>
-            Average &lt; 50% (Remedial)
-          </p>
-        </div>
-      </div>
+          className={currentCategory === 'Slow' ? 'bg-status-danger-bg/60' : ''}
+        />
+      </StatRow>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">
+      {/* Filter Toolbar */}
+      <div className="bg-white border border-line rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+          <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             placeholder="Search student by name or USN..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full h-9 pl-8 pr-3 text-sm bg-white border border-line-strong rounded focus:border-brand"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Section Filter */}
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="w-44">
             <CustomSelect
-              size="sm"
               value={currentSection}
               onChange={handleSectionSelect}
               options={[
-                { value: '', label: 'All Sections (A, B, C)' },
+                { value: '', label: 'All Sections' },
                 { value: 'A', label: 'Section A' },
                 { value: 'B', label: 'Section B' },
                 { value: 'C', label: 'Section C' },
               ]}
             />
           </div>
-
-          {/* Sort By */}
           <div className="w-48">
             <CustomSelect
-              size="sm"
               icon={ArrowUpDown}
               value={sortBy}
               onChange={setSortBy}
@@ -257,101 +190,66 @@ export const LecturerClassification = () => {
         </div>
       </div>
 
-      {/* Detailed Student Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="font-bold text-slate-800 text-sm">
-            Showing {students.length} Students ({currentCategory === 'All' ? 'All Categories' : `${currentCategory} Learners`})
-          </h3>
-          <span className="text-xs text-slate-500">Live academic records from SQLite</span>
-        </div>
-
-        {loading ? (
-          <div className="p-16 text-center">
-            <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          </div>
-        ) : students.length === 0 ? (
-          <div className="p-16 text-center text-slate-400">
-            No students found matching the selected category and filters.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 tracking-wider">
-                <tr>
-                  <th className="px-5 py-3.5">Rank</th>
-                  <th className="px-5 py-3.5">Student Details</th>
-                  <th className="px-5 py-3.5">Section</th>
-                  <th className="px-5 py-3.5">Attendance</th>
-                  <th className="px-5 py-3.5">Overall Avg</th>
-                  <th className="px-5 py-3.5">Category</th>
-                  <th className="px-5 py-3.5">Trend</th>
-                  <th className="px-5 py-3.5">Strongest / Weakest</th>
-                  <th className="px-5 py-3.5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {students.map((s, idx) => (
-                  <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-5 py-3.5 font-bold text-slate-400">#{idx + 1}</td>
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-slate-900">{s.name}</p>
-                      <p className="font-mono text-xs text-slate-500">{s.usn}</p>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span className="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700">
-                        Sec {s.section}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 font-semibold text-slate-800">{s.attendance}%</td>
-                    <td className="px-5 py-3.5 font-extrabold text-slate-900 text-base">{s.overall_average}%</td>
-                    <td className="px-5 py-3.5">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                          s.category === 'Fast Learner'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : s.category === 'Average Learner'
-                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                            : 'bg-red-50 text-red-700 border border-red-200'
-                        }`}
-                      >
-                        {s.category}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span
-                        className={`text-xs font-semibold ${
-                          s.trend === 'Improving'
-                            ? 'text-emerald-600'
-                            : s.trend === 'Declining'
-                            ? 'text-red-600'
-                            : 'text-slate-600'
-                        }`}
-                      >
-                        {s.trend}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-xs">
-                      <p className="text-emerald-700 font-medium">Top: {s.highest_subject || 'N/A'}</p>
-                      <p className="text-red-600 font-medium">Focus: {s.lowest_subject || 'N/A'}</p>
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <button
-                        onClick={() => navigate(`/report/${s.id}`)}
-                        className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>View Report</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {loading ? (
+        <SkeletonTable rows={8} cols={8} />
+      ) : students.length === 0 ? (
+        <EmptyState
+          message="No students match the selected category and filters."
+          actionLabel="Show all students"
+          onAction={() => {
+            setSearch('');
+            handleCategorySelect('All');
+          }}
+        />
+      ) : (
+        <TableContainer>
+          <Table>
+            <Thead>
+              <tr>
+                <Th align="right">Rank</Th>
+                <Th>Student</Th>
+                <Th>Section</Th>
+                <Th align="right">Attendance</Th>
+                <Th align="right">Overall avg</Th>
+                <Th>Category</Th>
+                <Th>Trend</Th>
+                <Th>Strongest / Weakest</Th>
+                <Th align="right">Report</Th>
+              </tr>
+            </Thead>
+            <Tbody>
+              {students.map((s, idx) => (
+                <Tr key={s.id}>
+                  <Td numeric className="text-ink-secondary font-medium">#{idx + 1}</Td>
+                  <Td>
+                    <div className="font-medium text-ink">{s.name}</div>
+                    <div className="font-mono text-xs text-ink-secondary">{s.usn}</div>
+                  </Td>
+                  <Td><Badge tone="neutral">Sec {s.section}</Badge></Td>
+                  <Td numeric>{s.attendance}%</Td>
+                  <Td numeric className="font-semibold text-ink">{s.overall_average}%</Td>
+                  <Td><CategoryBadge category={s.category} /></Td>
+                  <Td><TrendBadge trend={s.trend} /></Td>
+                  <Td>
+                    <div className="text-xs leading-tight max-w-[150px] truncate">
+                      <span className="text-status-success block truncate">+ {s.highest_subject || 'N/A'}</span>
+                      <span className="text-status-danger block truncate">- {s.lowest_subject || 'N/A'}</span>
+                    </div>
+                  </Td>
+                  <Td align="right">
+                    <Button variant="secondary" size="sm" onClick={() => navigate(`/report/${s.id}`)}>
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Report</span>
+                    </Button>
+                  </Td>
+                </Tr>
+              ))}
+            </Tbody>
+          </Table>
+        </TableContainer>
+      )}
     </div>
   );
 };
 
+export default LecturerClassification;

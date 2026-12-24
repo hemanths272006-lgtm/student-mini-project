@@ -91,16 +91,16 @@ export const LoginPage = () => {
     <div className="min-h-screen bg-app text-ink grid lg:grid-cols-12">
       {/* Left Form Column */}
       <div className="lg:col-span-7 bg-white border-r border-line flex flex-col justify-between p-6 sm:p-10 lg:px-16">
-        <div className="flex items-center justify-between">
+        <header className="flex items-center justify-between">
           <Link to="/welcome">
             <LogoWordmark subtitle="Academic Portal" size={24} />
           </Link>
           <Link to="/welcome" className="text-xs font-medium text-ink-secondary hover:text-ink">
             ← Home
           </Link>
-        </div>
+        </header>
 
-        <div className="w-full max-w-md mx-auto py-8 space-y-6">
+        <main className="w-full max-w-md mx-auto py-8 space-y-6">
           <div>
             <h1 className="text-2xl font-semibold text-ink">Sign in</h1>
             <p className="text-sm text-ink-secondary mt-1">
@@ -183,7 +183,7 @@ export const LoginPage = () => {
               <div className="w-full border-t border-line" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-white px-2.5 text-ink-muted">Or</span>
+              <span className="bg-white px-2.5 text-ink-secondary">Or</span>
             </div>
           </div>
 
@@ -255,14 +255,14 @@ export const LoginPage = () => {
               </>
             )}
           </p>
-        </div>
+        </main>
 
-        <p className="text-xs text-ink-muted">
+        <footer className="text-xs text-ink-secondary">
           Maharaja Institute of Technology Thandavapura ·{' '}
           <Link to="/privacy-policy" className="hover:text-ink underline">
             Privacy Policy
           </Link>
-        </p>
+        </footer>
       </div>
 
       {/* Right Summary Panel */}

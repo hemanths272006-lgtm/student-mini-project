@@ -1,20 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { LecturerService } from '../../services/api';
 import { useNavigate } from 'react-router-dom';
-import {
-  Users,
-  Award,
-  TrendingUp,
-  AlertTriangle,
-  FileCheck2,
-  FileSpreadsheet,
-  ClipboardCheck,
-  BookOpen,
-  ArrowRight,
-  School,
-  CalendarDays,
-  UserCheck
-} from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { StatRow, StatBlock } from '../../components/ui/StatBlock';
+import { Card, CardHeader, CardBody } from '../../components/ui/Card';
+import { Badge } from '../../components/ui/Badge';
+import { SkeletonPage } from '../../components/ui/EmptyState';
 
 export const LecturerDashboard = () => {
   const [data, setData] = useState(null);
@@ -38,11 +29,7 @@ export const LecturerDashboard = () => {
   };
 
   if (loading || !data) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
+    return <SkeletonPage />;
   }
 
   const lecturer = data?.lecturer || {};
@@ -52,232 +39,157 @@ export const LecturerDashboard = () => {
     average_learners: 0,
     slow_learners: 0,
     pending_proofs: 0,
-    active_tests: 0
+    active_tests: 0,
   };
   const assigned_sections = data?.assigned_sections || lecturer.assigned_sections || [];
   const assigned_subjects = data?.assigned_subjects || lecturer.assigned_subjects || [];
 
+  const facultyActions = [
+    {
+      label: 'Mark class attendance',
+      meta: 'Subject and section attendance register',
+      to: '/lecturer/attendance',
+    },
+    {
+      label: 'Review study proofs',
+      meta: `${stats.pending_proofs} pending submissions`,
+      to: '/lecturer/proofs',
+      badge: stats.pending_proofs,
+    },
+    {
+      label: 'Online MCQ tests',
+      meta: `${stats.active_tests} active subject quizzes`,
+      to: '/lecturer/tests',
+      badge: stats.active_tests,
+    },
+    {
+      label: 'Study materials',
+      meta: 'Upload PDFs and module notes',
+      to: '/lecturer/materials',
+    },
+    {
+      label: 'Student marks entry',
+      meta: 'Record CIE assessment scores',
+      to: '/lecturer/marks',
+    },
+    {
+      label: 'Teaching timetable',
+      meta: 'Monday to Saturday assigned classes',
+      to: '/lecturer/timetable',
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Faculty Profile Banner */}
-      <div className="bg-gradient-to-r from-pink-600 via-rose-500 to-pink-500 rounded-2xl p-6 text-white shadow-lg shadow-pink-500/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <img
-            src={lecturer.picture || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120'}
-            alt={lecturer.name}
-            className="w-16 h-16 rounded-2xl border-2 border-white/60 object-cover shadow-md"
-          />
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold">{lecturer.name}</h2>
-              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-white/20 text-white border border-white/30">
-                {lecturer.employee_id}
-              </span>
-            </div>
-            <p className="text-xs text-pink-100 mt-0.5">{lecturer.department} &bull; {lecturer.qualification}</p>
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {assigned_subjects?.map((s, idx) => (
-                <span key={idx} className="px-2 py-0.5 rounded text-[10px] bg-white/15 text-white border border-white/20">
-                  {s}
-                </span>
+      {/* Faculty Profile Summary */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold text-ink">{lecturer.name || 'Faculty Desk'}</h2>
+            {lecturer.employee_id && <Badge tone="brand">{lecturer.employee_id}</Badge>}
+          </div>
+          <p className="text-sub text-ink-secondary mt-0.5">
+            {lecturer.department} · {lecturer.qualification} · Sections: {assigned_sections?.join(', ') || 'All'}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {Array.from(new Set(assigned_subjects || [])).map((s, idx) => (
+            <Badge key={idx} tone="neutral">
+              {s}
+            </Badge>
+          ))}
+        </div>
+      </div>
+
+      {/* Top Row: 4 Bordered Learner Breakdown Stat Blocks */}
+      <StatRow>
+        <StatBlock
+          label="Total students in scope"
+          value={stats.total_students}
+          delta="View full cohort"
+          onClick={() => navigate('/lecturer/classification?category=All')}
+        />
+        <StatBlock
+          label="Fast learners"
+          value={stats.fast_learners}
+          delta="≥ 75% average"
+          deltaTone="success"
+          onClick={() => navigate('/lecturer/classification?category=Fast')}
+        />
+        <StatBlock
+          label="Average learners"
+          value={stats.average_learners}
+          delta="50% – 74.9%"
+          deltaTone="warning"
+          onClick={() => navigate('/lecturer/classification?category=Average')}
+        />
+        <StatBlock
+          label="Slow learners"
+          value={stats.slow_learners}
+          delta="< 50% remedial"
+          deltaTone="danger"
+          onClick={() => navigate('/lecturer/classification?category=Slow')}
+        />
+      </StatRow>
+
+      {/* Uneven Split: 2/3 Workflow Shortcuts + 1/3 Assigned Scope Summary */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8">
+          <Card>
+            <CardHeader
+              title="Faculty workflows"
+              subtitle="Direct access to attendance, tests, study proofs, marks, and resources"
+            />
+            <div className="divide-y divide-line">
+              {facultyActions.map((item) => (
+                <button
+                  key={item.to}
+                  type="button"
+                  onClick={() => navigate(item.to)}
+                  className="w-full px-5 py-3.5 text-left hover:bg-surface-muted transition-colors duration-150 flex items-center justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">{item.label}</p>
+                    <p className="text-xs text-ink-secondary mt-0.5">{item.meta}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {item.badge !== undefined && <Badge tone="neutral">{item.badge}</Badge>}
+                    <ChevronRight className="w-4 h-4 text-ink-muted" />
+                  </div>
+                </button>
               ))}
             </div>
-          </div>
+          </Card>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <p className="text-xs text-pink-100 uppercase font-semibold">Assigned Sections</p>
-            <p className="text-xl font-bold text-white">{assigned_sections?.join(', ') || 'All'}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Clickable Learner Cards - Prompt Highlight Requirement */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-bold text-slate-800 text-base">Learner Performance Breakdown</h3>
-          <span className="text-xs text-slate-500">Click any card to open detailed filtered student list</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Total Students Card */}
-          <div
-            onClick={() => navigate('/lecturer/classification?category=All')}
-            className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-slate-400 hover:shadow-md transition-all cursor-pointer group"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total In Scope</p>
-              <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold">
-                <Users className="w-5 h-5" />
+        <div className="lg:col-span-4 space-y-6">
+          <Card>
+            <CardHeader title="Teaching assignment summary" />
+            <CardBody className="space-y-3 text-sm">
+              <div className="flex items-center justify-between py-1.5 border-b border-line">
+                <span className="text-ink-secondary">Assigned subjects</span>
+                <span className="font-semibold text-ink tabular-nums">{assigned_subjects?.length || 0}</span>
               </div>
-            </div>
-            <h4 className="text-3xl font-extrabold text-slate-900 mt-2">{stats.total_students}</h4>
-            <div className="flex items-center justify-between mt-3 text-xs text-slate-500 pt-2 border-t border-slate-100">
-              <span>View all students</span>
-              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:translate-x-1 transition-all" />
-            </div>
-          </div>
-
-          {/* Fast Learners Card */}
-          <div
-            onClick={() => navigate('/lecturer/classification?category=Fast')}
-            className="bg-white p-5 rounded-2xl border-2 border-emerald-100 hover:border-emerald-500 shadow-sm hover:shadow-md transition-all cursor-pointer group bg-emerald-50/20"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Fast Learners</p>
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
-                <Award className="w-5 h-5" />
+              <div className="flex items-center justify-between py-1.5 border-b border-line">
+                <span className="text-ink-secondary">Assigned sections</span>
+                <span className="font-semibold text-ink">{assigned_sections?.join(', ') || 'None'}</span>
               </div>
-            </div>
-            <h4 className="text-3xl font-extrabold text-emerald-700 mt-2">{stats.fast_learners}</h4>
-            <div className="flex items-center justify-between mt-3 text-xs text-emerald-600 font-medium pt-2 border-t border-emerald-100">
-              <span>Average &ge; 75%</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-all" />
-            </div>
-          </div>
-
-          {/* Average Learners Card */}
-          <div
-            onClick={() => navigate('/lecturer/classification?category=Average')}
-            className="bg-white p-5 rounded-2xl border-2 border-blue-100 hover:border-blue-500 shadow-sm hover:shadow-md transition-all cursor-pointer group bg-blue-50/20"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-blue-700 uppercase tracking-wider">Average Learners</p>
-              <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
-                <TrendingUp className="w-5 h-5" />
+              <div className="flex items-center justify-between py-1.5 border-b border-line">
+                <span className="text-ink-secondary">Pending study proofs</span>
+                <Badge tone={stats.pending_proofs > 0 ? 'warning' : 'success'}>
+                  {stats.pending_proofs}
+                </Badge>
               </div>
-            </div>
-            <h4 className="text-3xl font-extrabold text-blue-700 mt-2">{stats.average_learners}</h4>
-            <div className="flex items-center justify-between mt-3 text-xs text-blue-600 font-medium pt-2 border-t border-blue-100">
-              <span>50% &le; Avg &lt; 75%</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-all" />
-            </div>
-          </div>
-
-          {/* Slow Learners Card */}
-          <div
-            onClick={() => navigate('/lecturer/classification?category=Slow')}
-            className="bg-white p-5 rounded-2xl border-2 border-red-100 hover:border-red-500 shadow-sm hover:shadow-md transition-all cursor-pointer group bg-red-50/20"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-red-700 uppercase tracking-wider">Slow Learners</p>
-              <div className="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center font-bold">
-                <AlertTriangle className="w-5 h-5" />
+              <div className="flex items-center justify-between py-1.5">
+                <span className="text-ink-secondary">Active tests</span>
+                <span className="font-semibold text-ink tabular-nums">{stats.active_tests}</span>
               </div>
-            </div>
-            <h4 className="text-3xl font-extrabold text-red-700 mt-2">{stats.slow_learners}</h4>
-            <div className="flex items-center justify-between mt-3 text-xs text-red-600 font-medium pt-2 border-t border-red-100">
-              <span>Average &lt; 50%</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-all" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Action shortcuts */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        <div
-          onClick={() => navigate('/lecturer/attendance')}
-          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <UserCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="font-bold text-slate-800 text-sm">Mark Class Attendance</p>
-              <p className="text-xs text-slate-500">Subject & section attendance register</p>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-rose-500" />
-        </div>
-
-        <div
-          onClick={() => navigate('/lecturer/timetable')}
-          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
-              <CalendarDays className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="font-bold text-slate-800 text-sm">Teaching Timetable</p>
-              <p className="text-xs text-slate-500">Monday–Saturday assigned classes</p>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-rose-500" />
-        </div>
-
-        <div
-          onClick={() => navigate('/lecturer/materials')}
-          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-pink-50 text-rose-600 flex items-center justify-center">
-              <BookOpen className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="font-bold text-slate-800 text-sm">Study Materials</p>
-              <p className="text-xs text-slate-500">Upload PDFs & module notes</p>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-rose-500" />
-        </div>
-
-        <div
-          onClick={() => navigate('/lecturer/proofs')}
-          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-              <FileCheck2 className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="font-bold text-slate-800 text-sm">Review Study Proofs</p>
-              <p className="text-xs text-slate-500">{stats.pending_proofs} pending verification</p>
-            </div>
-          </div>
-          <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-xs">
-            {stats.pending_proofs}
-          </span>
-        </div>
-
-        <div
-          onClick={() => navigate('/lecturer/marks')}
-          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-pink-50 text-rose-600 flex items-center justify-center">
-              <FileSpreadsheet className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="font-bold text-slate-800 text-sm">Student Marks Entry</p>
-              <p className="text-xs text-slate-500">Record CIE assessment scores</p>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-rose-500" />
-        </div>
-
-        <div
-          onClick={() => navigate('/lecturer/tests')}
-          className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:border-pink-400 hover:shadow-md transition-all cursor-pointer flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-rose-50 text-pink-600 flex items-center justify-center">
-              <ClipboardCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="font-bold text-slate-800 text-sm">Online MCQ Tests</p>
-              <p className="text-xs text-slate-500">Create & manage student tests</p>
-            </div>
-          </div>
-          <span className="px-2.5 py-1 rounded-full bg-pink-100 text-rose-800 font-bold text-xs">
-            {stats.active_tests} Active
-          </span>
+            </CardBody>
+          </Card>
         </div>
       </div>
     </div>
   );
 };
 
+export default LecturerDashboard;

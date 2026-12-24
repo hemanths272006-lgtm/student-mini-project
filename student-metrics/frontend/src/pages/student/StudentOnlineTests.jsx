@@ -2,10 +2,38 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { StudentPortalService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import {
-  ClipboardList, Clock, CheckCircle2, XCircle, AlertCircle, BookOpen,
-  ArrowRight, ArrowLeft, Award, RotateCcw, History, BarChart3
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  History,
+  RotateCcw,
+  X,
+  XCircle,
 } from 'lucide-react';
 import CustomSelect from '../../components/CustomSelect';
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  EmptyState,
+  SkeletonTable,
+  StatBlock,
+  StatRow,
+  Table,
+  TableContainer,
+  Tbody,
+  Td,
+  Th,
+  Thead,
+  Tr,
+} from '../../components/ui';
 
 export const StudentOnlineTests = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -16,7 +44,7 @@ export const StudentOnlineTests = () => {
   const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
   const [historyData, setHistoryData] = useState({ history: [], subject_summary: [] });
-  const [activeTab, setActiveTab] = useState('tests'); // 'tests' | 'history'
+  const [activeTab, setActiveTab] = useState('tests');
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -123,7 +151,7 @@ export const StudentOnlineTests = () => {
   const handleSelectOption = (qId, option) => {
     setAnswers((prev) => ({
       ...prev,
-      [qId]: option
+      [qId]: option,
     }));
   };
 
@@ -152,60 +180,69 @@ export const StudentOnlineTests = () => {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Subjects that actually have tests available or belong to VTU syllabus
   const subjectCards = useMemo(() => {
     return subjects.filter((s) =>
       ['BCS501', 'BCS502', 'BCS503', 'BCSL504', 'BRMK557', 'BCS508', 'BCS515x'].includes(s.code)
     );
   }, [subjects]);
 
-  // 1. ACTIVE TEST TAKING VIEW
+  // 1. ACTIVE TEST TAKING VIEW (One question per screen + fixed top timer + plain radio options)
   if (activeTest) {
     const questions = activeTest.questions || [];
     const currentQ = questions[currentQIndex];
     const answeredCount = Object.keys(answers).length;
+    const progressPct = questions.length > 0 ? Math.round(((currentQIndex + 1) / questions.length) * 100) : 0;
 
     return (
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="bg-white p-5 rounded-2xl border border-pink-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-10">
-          <div>
+      <div className="max-w-3xl mx-auto space-y-5">
+        {/* Sticky Top Assessment Bar */}
+        <div className="sticky top-14 z-10 bg-surface border border-line rounded-lg px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-gradient-to-r from-pink-500 to-rose-500 text-white">
-                {activeTest.subject_code || 'VTU'}
-              </span>
-              <span className="text-xs font-semibold text-rose-700">
-                {activeTest.subject_name} (Strictly Subject-Specific)
+              <Badge tone="brand">{activeTest.subject_code || 'VTU'}</Badge>
+              <span className="text-xs font-medium text-ink-secondary truncate">
+                {activeTest.subject_name}
               </span>
             </div>
-            <h2 className="text-lg font-bold text-slate-900 mt-1">{activeTest.title}</h2>
+            <h2 className="text-base font-semibold text-ink mt-1 truncate">{activeTest.title}</h2>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <div
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-mono text-base font-bold border ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border font-mono text-sm font-semibold tabular-nums ${
                 timeLeft < 300
-                  ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse'
-                  : 'bg-pink-50 text-rose-700 border-pink-200'
+                  ? 'bg-status-danger-bg border-status-danger-border text-status-danger'
+                  : 'bg-app border-line text-ink'
               }`}
+              aria-label="Remaining time"
             >
-              <Clock className="w-5 h-5" />
+              <Clock className="w-4 h-4" />
               <span>{formatTimer(timeLeft)}</span>
             </div>
 
-            <button
-              type="button"
-              onClick={handleSubmitTest}
-              disabled={isSubmitting}
-              className="px-5 py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:opacity-95 text-white rounded-xl text-sm font-bold shadow-md disabled:opacity-50"
-            >
-              {isSubmitting ? 'Evaluating...' : 'Submit Assessment'}
-            </button>
+            <Button onClick={handleSubmitTest} disabled={isSubmitting}>
+              {isSubmitting ? 'Evaluating...' : 'Submit assessment'}
+            </Button>
           </div>
         </div>
 
-        {/* Question Palette */}
-        <div className="bg-white p-4 rounded-2xl border border-pink-100 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
+        {/* Progress Indicator */}
+        <div className="bg-surface border border-line rounded-lg px-5 py-3 space-y-2.5">
+          <div className="flex items-center justify-between text-xs text-ink-secondary">
+            <span className="font-medium text-ink">
+              Question {currentQIndex + 1} of {questions.length}
+            </span>
+            <span>
+              Answered {answeredCount} of {questions.length}
+            </span>
+          </div>
+          <div className="w-full h-1.5 bg-app rounded-full overflow-hidden">
+            <div
+              className="h-full bg-brand transition-all duration-150"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5 pt-1">
             {questions.map((q, idx) => {
               const isAnswered = Boolean(answers[q.id]);
               const isCurrent = idx === currentQIndex;
@@ -214,12 +251,12 @@ export const StudentOnlineTests = () => {
                   key={q.id}
                   type="button"
                   onClick={() => setCurrentQIndex(idx)}
-                  className={`w-9 h-9 rounded-xl text-xs font-bold border transition-all ${
+                  className={`w-7 h-7 rounded text-xs font-medium border transition-colors ${
                     isCurrent
-                      ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white border-transparent shadow-sm'
+                      ? 'bg-brand text-white border-brand'
                       : isAnswered
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-white text-slate-600 border-pink-200 hover:bg-pink-50'
+                      ? 'bg-status-success-bg text-status-success border-status-success-border'
+                      : 'bg-white text-ink-secondary border-line hover:bg-app'
                   }`}
                 >
                   {idx + 1}
@@ -227,84 +264,82 @@ export const StudentOnlineTests = () => {
               );
             })}
           </div>
-          <span className="text-xs font-bold text-slate-500">
-            Answered: {answeredCount} / {questions.length}
-          </span>
         </div>
 
+        {/* Single Question Card with Plain Radio Options */}
         {currentQ && (
-          <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm space-y-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-rose-600 bg-pink-50 px-3 py-1 rounded-full border border-pink-200">
-                Question {currentQIndex + 1} of {questions.length}
-              </span>
-              <span className="text-xs font-bold text-slate-500">{currentQ.marks} Marks</span>
-            </div>
+          <Card>
+            <CardBody className="space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-line">
+                <span className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
+                  Question {currentQIndex + 1}
+                </span>
+                <Badge tone="neutral">{currentQ.marks} marks</Badge>
+              </div>
 
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed">
-              {currentQ.question_text}
-            </h3>
+              <h3 className="text-base font-medium text-ink leading-relaxed">
+                {currentQ.question_text}
+              </h3>
 
-            <div className="space-y-3">
-              {['A', 'B', 'C', 'D'].map((optKey) => {
-                const text = currentQ[`option_${optKey.toLowerCase()}`];
-                const isSelected = answers[currentQ.id] === optKey;
-                return (
-                  <button
-                    key={optKey}
-                    type="button"
-                    onClick={() => handleSelectOption(currentQ.id, optKey)}
-                    className={`w-full flex items-center gap-3 p-4 rounded-2xl border text-left transition-all ${
-                      isSelected
-                        ? 'bg-gradient-to-r from-pink-50 to-rose-50 border-pink-400 ring-2 ring-pink-400/30 shadow-xs'
-                        : 'bg-white border-pink-100 hover:border-pink-300 hover:bg-pink-50/30'
-                    }`}
-                  >
-                    <span
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${
+              <fieldset className="space-y-2.5">
+                <legend className="sr-only">Answer choices for question {currentQIndex + 1}</legend>
+                {['A', 'B', 'C', 'D'].map((optKey) => {
+                  const text = currentQ[`option_${optKey.toLowerCase()}`];
+                  const isSelected = answers[currentQ.id] === optKey;
+                  return (
+                    <label
+                      key={optKey}
+                      className={`flex items-center gap-3 p-3.5 rounded border cursor-pointer transition-colors ${
                         isSelected
-                          ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white'
-                          : 'bg-pink-50 text-rose-700 border border-pink-200'
+                          ? 'bg-brand-tint border-brand'
+                          : 'bg-white border-line hover:bg-app'
                       }`}
                     >
-                      {optKey}
-                    </span>
-                    <span className="text-sm font-medium text-slate-800">{text}</span>
-                  </button>
-                );
-              })}
-            </div>
+                      <input
+                        type="radio"
+                        name={`question-${currentQ.id}`}
+                        value={optKey}
+                        checked={isSelected}
+                        onChange={() => handleSelectOption(currentQ.id, optKey)}
+                        className="w-4 h-4 accent-[#1F4E8C] shrink-0"
+                      />
+                      <span className="text-xs font-semibold text-ink-secondary w-4 shrink-0">
+                        {optKey}.
+                      </span>
+                      <span className="text-body text-ink">{text}</span>
+                    </label>
+                  );
+                })}
+              </fieldset>
 
-            <div className="flex items-center justify-between pt-4 border-t border-pink-100">
-              <button
-                type="button"
-                disabled={currentQIndex === 0}
-                onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-pink-200 text-xs font-bold text-slate-700 hover:bg-pink-50 disabled:opacity-40"
-              >
-                <ArrowLeft className="w-4 h-4" /> Previous
-              </button>
+              <div className="flex items-center justify-between pt-4 border-t border-line">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={currentQIndex === 0}
+                  onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Previous
+                </Button>
 
-              {currentQIndex < questions.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={() => setCurrentQIndex((i) => Math.min(questions.length - 1, i + 1))}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-bold shadow-sm"
-                >
-                  Next Question <ArrowRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSubmitTest}
-                  disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
-                >
-                  Finish & Grade Test <CheckCircle2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
+                {currentQIndex < questions.length - 1 ? (
+                  <Button
+                    type="button"
+                    onClick={() => setCurrentQIndex((i) => Math.min(questions.length - 1, i + 1))}
+                  >
+                    Next
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                ) : (
+                  <Button type="button" onClick={handleSubmitTest} disabled={isSubmitting}>
+                    <CheckCircle2 className="w-4 h-4" />
+                    Finish & submit
+                  </Button>
+                )}
+              </div>
+            </CardBody>
+          </Card>
         )}
       </div>
     );
@@ -319,112 +354,94 @@ export const StudentOnlineTests = () => {
       testResult.incorrect_count ?? breakdown.filter((b) => !b.is_correct).length;
 
     return (
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="bg-white rounded-3xl border border-pink-100 p-6 shadow-sm">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-pink-100 pb-5">
-            <div>
-              <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-bold">
-                {testResult.subject_code || 'VTU'} • {testResult.subject_name}
-              </span>
-              <h2 className="text-xl font-bold text-slate-900 mt-1.5">{testResult.title}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Auto-evaluated submission breakdown
-              </p>
+      <div className="max-w-4xl mx-auto space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Badge tone="brand">{testResult.subject_code || 'VTU'}</Badge>
+              <span className="text-xs font-medium text-ink-secondary">{testResult.subject_name}</span>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setTestResult(null);
-                setSearchParams({});
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-rose-700 border border-pink-200 text-xs font-bold"
-            >
-              <ArrowLeft className="w-4 h-4" /> Back to Subject Tests
-            </button>
+            <h2 className="text-xl font-semibold text-ink mt-1">{testResult.title}</h2>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5">
-            <div className="p-4 rounded-2xl bg-pink-50/60 border border-pink-200">
-              <p className="text-[11px] font-bold uppercase text-slate-400">Score</p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1">
-                {testResult.score} / {testResult.total_marks}
-              </p>
-            </div>
-            <div className="p-4 rounded-2xl bg-pink-50/60 border border-pink-200">
-              <p className="text-[11px] font-bold uppercase text-slate-400">Percentage</p>
-              <p className={`text-2xl font-extrabold mt-1 ${testResult.passed ? 'text-emerald-600' : 'text-rose-600'}`}>
-                {testResult.percentage}%
-              </p>
-              <span className="text-[11px] font-bold text-slate-500">
-                {testResult.passed ? 'PASSED' : 'NEEDS REVIEW'}
-              </span>
-            </div>
-            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-              <p className="text-[11px] font-bold uppercase text-emerald-700">Correct Answers</p>
-              <p className="text-2xl font-extrabold text-emerald-700 mt-1">{correctCount}</p>
-            </div>
-            <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200">
-              <p className="text-[11px] font-bold uppercase text-rose-700">Incorrect Answers</p>
-              <p className="text-2xl font-extrabold text-rose-700 mt-1">{incorrectCount}</p>
-            </div>
-          </div>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setTestResult(null);
+              setSearchParams({});
+            }}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to subject tests
+          </Button>
         </div>
 
-        {/* Question-by-Question Review */}
-        <div className="space-y-4">
+        <StatRow cols={4}>
+          <StatBlock
+            label="Score"
+            value={`${testResult.score} / ${testResult.total_marks}`}
+            delta="Evaluated"
+          />
+          <StatBlock
+            label="Percentage"
+            value={`${testResult.percentage}%`}
+            delta={testResult.passed ? 'Passed' : 'Needs review'}
+            deltaTone={testResult.passed ? 'success' : 'danger'}
+          />
+          <StatBlock label="Correct answers" value={correctCount} deltaTone="success" />
+          <StatBlock label="Incorrect answers" value={incorrectCount} deltaTone="danger" />
+        </StatRow>
+
+        <div className="space-y-3">
           {breakdown.map((q, idx) => (
-            <div
-              key={q.question_id || idx}
-              className={`bg-white rounded-2xl border p-5 shadow-xs space-y-3 ${
-                q.is_correct ? 'border-emerald-200' : 'border-rose-200'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <h4 className="text-sm font-bold text-slate-900">
-                  Q{idx + 1}. {q.question_text}
-                </h4>
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${
-                    q.is_correct
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-rose-50 text-rose-700 border border-rose-200'
-                  }`}
-                >
-                  {q.is_correct ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
-                  {q.marks_awarded}/{q.max_marks}
-                </span>
-              </div>
+            <Card key={q.question_id || idx}>
+              <CardBody className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <h4 className="text-body font-semibold text-ink">
+                    Q{idx + 1}. {q.question_text}
+                  </h4>
+                  <Badge tone={q.is_correct ? 'success' : 'danger'}>
+                    {q.is_correct ? (
+                      <CheckCircle2 className="w-3 h-3 mr-1" />
+                    ) : (
+                      <XCircle className="w-3 h-3 mr-1" />
+                    )}
+                    {q.marks_awarded}/{q.max_marks}
+                  </Badge>
+                </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                {['A', 'B', 'C', 'D'].map((opt) => {
-                  const isChosen = q.chosen_option === opt;
-                  const isCorrectOpt = q.correct_option === opt;
-                  return (
-                    <div
-                      key={opt}
-                      className={`p-2.5 rounded-xl border font-medium ${
-                        isCorrectOpt
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-bold'
-                          : isChosen && !q.is_correct
-                          ? 'bg-rose-50 border-rose-300 text-rose-900'
-                          : 'bg-slate-50/70 border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      <b>{opt}.</b> {q[`option_${opt.toLowerCase()}`]}
-                      {isCorrectOpt && ' ✓'}
-                      {isChosen && !isCorrectOpt && ' ✗ (Your Choice)'}
-                    </div>
-                  );
-                })}
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {['A', 'B', 'C', 'D'].map((opt) => {
+                    const isChosen = q.chosen_option === opt;
+                    const isCorrectOpt = q.correct_option === opt;
+                    return (
+                      <div
+                        key={opt}
+                        className={`p-2.5 rounded border flex items-center justify-between gap-2 ${
+                          isCorrectOpt
+                            ? 'bg-status-success-bg border-status-success-border text-status-success font-medium'
+                            : isChosen && !q.is_correct
+                            ? 'bg-status-danger-bg border-status-danger-border text-status-danger'
+                            : 'bg-app border-line text-ink-secondary'
+                        }`}
+                      >
+                        <span>
+                          <strong>{opt}.</strong> {q[`option_${opt.toLowerCase()}`]}
+                        </span>
+                        {isCorrectOpt && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        {isChosen && !isCorrectOpt && <X className="w-3.5 h-3.5 shrink-0" />}
+                      </div>
+                    );
+                  })}
+                </div>
 
-              {q.explanation && (
-                <p className="text-xs text-slate-600 bg-pink-50/50 p-3 rounded-xl border border-pink-100">
-                  <b>Explanation:</b> {q.explanation}
-                </p>
-              )}
-            </div>
+                {q.explanation && (
+                  <p className="text-xs text-ink-secondary bg-app px-3 py-2 rounded border border-line">
+                    <strong>Explanation:</strong> {q.explanation}
+                  </p>
+                )}
+              </CardBody>
+            </Card>
           ))}
         </div>
       </div>
@@ -433,22 +450,17 @@ export const StudentOnlineTests = () => {
 
   // 3. SUBJECT-FILTERED TEST DIRECTORY + ATTEMPT HISTORY VIEW
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
-            <ClipboardList className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Subject-Specific Online MCQ Tests</h2>
-            <p className="text-sm text-slate-500">
-              Select a VTU subject below — every test contains questions exclusively from that subject’s syllabus
-            </p>
-          </div>
+    <div className="space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold text-ink">Online MCQ tests</h2>
+          <p className="text-sub text-ink-secondary">
+            Every assessment contains questions strictly from its assigned VTU syllabus subject.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="w-64">
+          <div className="w-60">
             <CustomSelect
               value={selectedSubjectId}
               onChange={setSelectedSubjectId}
@@ -466,220 +478,223 @@ export const StudentOnlineTests = () => {
             />
           </div>
 
-          <div className="flex items-center bg-pink-50/70 p-1 rounded-xl border border-pink-200/80">
+          <div className="inline-flex items-center bg-white border border-line rounded p-0.5">
             <button
               type="button"
               onClick={() => setActiveTab('tests')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'tests'
-                  ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-rose-700'
+              className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+                activeTab === 'tests' ? 'bg-brand text-white' : 'text-ink-secondary hover:text-ink'
               }`}
             >
-              Subject Tests ({tests.length})
+              Subject tests ({tests.length})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('history')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-                activeTab === 'history'
-                  ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-rose-700'
+              className={`px-3 py-1.5 rounded text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
+                activeTab === 'history' ? 'bg-brand text-white' : 'text-ink-secondary hover:text-ink'
               }`}
             >
               <History className="w-3.5 h-3.5" />
-              Attempt History ({historyData.history?.length || 0})
+              Attempts ({historyData.history?.length || 0})
             </button>
           </div>
         </div>
       </div>
 
-      {/* Subject Quick Selector Pills */}
-      <div className="flex flex-wrap gap-2">
+      {/* Subject Filter Chips */}
+      <div className="flex flex-wrap gap-1.5">
         <button
           type="button"
           onClick={() => setSelectedSubjectId('')}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all ${
+          className={`px-2.5 py-1 rounded text-xs font-medium border transition-colors ${
             selectedSubjectId === ''
-              ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white border-transparent shadow-sm'
-              : 'bg-white text-slate-600 border-pink-100 hover:border-pink-300'
+              ? 'bg-brand text-white border-brand'
+              : 'bg-white text-ink-secondary border-line hover:bg-app'
           }`}
         >
-          All Subjects
+          All subjects
         </button>
         {subjectCards.map((s) => (
           <button
             key={s.id}
             type="button"
             onClick={() => setSelectedSubjectId(String(s.id))}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all ${
+            className={`px-2.5 py-1 rounded text-xs font-medium border transition-colors ${
               String(selectedSubjectId) === String(s.id)
-                ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white border-transparent shadow-sm'
-                : 'bg-white text-slate-700 border-pink-100 hover:border-pink-300'
+                ? 'bg-brand text-white border-brand'
+                : 'bg-white text-ink-secondary border-line hover:bg-app'
             }`}
           >
-            {s.code} • {s.name}
+            {s.code} · {s.name}
           </button>
         ))}
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center gap-2">
-          <AlertCircle className="w-4 h-4" />
+        <div className="px-4 py-2.5 rounded border border-status-danger-border bg-status-danger-bg text-status-danger text-sub flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="p-12 text-center bg-white rounded-2xl border border-pink-100">
-          <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin mx-auto" />
-        </div>
+        <SkeletonTable rows={5} cols={6} />
       ) : activeTab === 'history' ? (
         <div className="space-y-5">
-          {/* Subject-wise Test Performance */}
           {historyData.subject_summary?.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {historyData.subject_summary.map((ss) => (
-                <div key={ss.subject_id} className="bg-white rounded-2xl border border-pink-100 p-4 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 rounded bg-pink-50 text-rose-700 border border-pink-200 text-[11px] font-bold">
-                      {ss.subject_code}
-                    </span>
-                    <span className="text-xs font-bold text-slate-400">{ss.attempts} attempts</span>
-                  </div>
-                  <h4 className="text-sm font-bold text-slate-900 mt-2">{ss.subject_name}</h4>
-                  <div className="flex items-center justify-between mt-2 text-xs">
-                    <span className="text-slate-500">Avg: <b>{ss.avg_percentage}%</b></span>
-                    <span className="text-emerald-600 font-bold">Best: {ss.best_percentage}%</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm overflow-x-auto">
-            <h3 className="text-base font-bold text-slate-900 mb-4">Attempt History</h3>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-pink-100 text-left text-xs uppercase text-slate-400">
-                  <th className="py-3 px-3">Subject</th>
-                  <th className="py-3 px-3">Test Title</th>
-                  <th className="py-3 px-3">Score</th>
-                  <th className="py-3 px-3">Percentage</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">Submitted At</th>
-                  <th className="py-3 px-3">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-pink-50">
-                {(historyData.history || []).map((h) => (
-                  <tr key={h.attempt_id} className="hover:bg-pink-50/40">
-                    <td className="py-3 px-3 font-bold text-rose-700 text-xs">{h.subject_code}</td>
-                    <td className="py-3 px-3 font-semibold text-slate-900">{h.test_title}</td>
-                    <td className="py-3 px-3 font-bold">{h.score} / {h.total_marks}</td>
-                    <td className="py-3 px-3 font-bold">{h.percentage}%</td>
-                    <td className="py-3 px-3">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                          h.passed
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-rose-50 text-rose-700 border-rose-200'
-                        }`}
-                      >
-                        {h.passed ? 'Passed' : 'Failed'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-xs text-slate-500">
-                      {new Date(h.submitted_at).toLocaleString()}
-                    </td>
-                    <td className="py-3 px-3">
-                      <button
-                        type="button"
-                        onClick={() => setSearchParams({ review: h.test_id })}
-                        className="text-xs font-bold text-rose-600 hover:underline"
-                      >
-                        Review Answers
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {!historyData.history?.length && (
+            <TableContainer>
+              <Table>
+                <Thead>
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-400">
-                      No test attempts recorded yet.
-                    </td>
+                    <Th>Code</Th>
+                    <Th>Subject</Th>
+                    <Th align="right">Attempts</Th>
+                    <Th align="right">Average</Th>
+                    <Th align="right">Best score</Th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {tests.map((t) => (
-            <div
-              key={t.id}
-              className="bg-white rounded-2xl border border-pink-100 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-bold">
-                    {t.subject_code || 'VTU'}
-                  </span>
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    Section {t.section}
-                  </span>
-                </div>
-                <h3 className="text-base font-bold text-slate-900 leading-snug">{t.title}</h3>
-                <p className="text-xs font-semibold text-rose-600">{t.subject_name}</p>
-
-                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 pt-1">
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-pink-500" /> {t.duration_minutes} mins
-                  </span>
-                  <span>• {t.question_count} MCQs</span>
-                  <span>• {t.total_marks} Marks</span>
-                </div>
-
-                {t.has_attempted && (
-                  <div className="p-3 rounded-xl bg-pink-50/70 border border-pink-200 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-700">
-                      Latest: <b>{t.score}/{t.total_marks}</b> ({t.percentage}%)
-                    </span>
-                    <span className={`font-bold ${t.passed ? 'text-emerald-600' : 'text-rose-600'}`}>
-                      {t.attempts_count} attempt{t.attempts_count > 1 ? 's' : ''}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-3 border-t border-pink-50 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSearchParams({ take: t.id })}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-bold shadow-sm hover:opacity-95"
-                >
-                  {t.has_attempted ? <RotateCcw className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
-                  <span>{t.has_attempted ? 'Retake Test' : 'Start Test'}</span>
-                </button>
-                {t.has_attempted && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchParams({ review: t.id })}
-                    className="px-3.5 py-2.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-rose-700 border border-pink-200 text-xs font-bold"
-                  >
-                    Results
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-          {tests.length === 0 && (
-            <div className="col-span-full p-12 text-center bg-white rounded-2xl border border-pink-100 text-slate-400">
-              No online tests available for the selected subject right now.
-            </div>
+                </Thead>
+                <Tbody>
+                  {historyData.subject_summary.map((ss) => (
+                    <Tr key={ss.subject_id}>
+                      <Td>
+                        <Badge tone="brand">{ss.subject_code}</Badge>
+                      </Td>
+                      <Td className="font-medium text-ink">{ss.subject_name}</Td>
+                      <Td align="right" className="font-mono text-ink-secondary">{ss.attempts}</Td>
+                      <Td align="right" className="font-mono font-medium text-ink">{ss.avg_percentage}%</Td>
+                      <Td align="right" className="font-mono font-semibold text-status-success">{ss.best_percentage}%</Td>
+                    </Tr>
+                  ))}
+                </Tbody>
+              </Table>
+            </TableContainer>
           )}
+
+          <Card>
+            <CardHeader title="Attempt history" />
+            {(historyData.history || []).length === 0 ? (
+              <CardBody>
+                <EmptyState message="No test attempts recorded yet." />
+              </CardBody>
+            ) : (
+              <TableContainer className="border-0 rounded-none">
+                <Table>
+                  <Thead>
+                    <tr>
+                      <Th>Subject</Th>
+                      <Th>Test title</Th>
+                      <Th align="right">Score</Th>
+                      <Th align="right">Percentage</Th>
+                      <Th>Status</Th>
+                      <Th>Submitted</Th>
+                      <Th align="right">Action</Th>
+                    </tr>
+                  </Thead>
+                  <Tbody>
+                    {(historyData.history || []).map((h) => (
+                      <Tr key={h.attempt_id}>
+                        <Td>
+                          <Badge tone="brand">{h.subject_code}</Badge>
+                        </Td>
+                        <Td className="font-medium text-ink">{h.test_title}</Td>
+                        <Td align="right" className="font-mono">{h.score} / {h.total_marks}</Td>
+                        <Td align="right" className="font-mono font-medium">{h.percentage}%</Td>
+                        <Td>
+                          <Badge tone={h.passed ? 'success' : 'danger'}>
+                            {h.passed ? 'Passed' : 'Failed'}
+                          </Badge>
+                        </Td>
+                        <Td className="text-xs text-ink-secondary">
+                          {new Date(h.submitted_at).toLocaleString()}
+                        </Td>
+                        <Td align="right">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setSearchParams({ review: h.test_id })}
+                          >
+                            Review answers
+                          </Button>
+                        </Td>
+                      </Tr>
+                    ))}
+                  </Tbody>
+                </Table>
+              </TableContainer>
+            )}
+          </Card>
         </div>
+      ) : tests.length === 0 ? (
+        <EmptyState
+          icon={ClipboardList}
+          message="No online tests available for the selected subject right now."
+        />
+      ) : (
+        <TableContainer>
+          <Table>
+            <Thead>
+              <tr>
+                <Th>Subject</Th>
+                <Th>Test title</Th>
+                <Th align="right">Questions</Th>
+                <Th align="right">Duration</Th>
+                <Th>Latest result</Th>
+                <Th align="right">Actions</Th>
+              </tr>
+            </Thead>
+            <Tbody>
+              {tests.map((t) => (
+                <Tr key={t.id}>
+                  <Td>
+                    <div className="flex items-center gap-2">
+                      <Badge tone="brand">{t.subject_code || 'VTU'}</Badge>
+                      <span className="text-xs text-ink-secondary hidden xl:inline truncate max-w-[140px]">
+                        {t.subject_name}
+                      </span>
+                    </div>
+                  </Td>
+                  <Td>
+                    <div className="font-medium text-ink">{t.title}</div>
+                    <div className="text-xs text-ink-secondary">Section {t.section} · {t.total_marks} marks</div>
+                  </Td>
+                  <Td align="right" className="font-mono text-ink-secondary">{t.question_count}</Td>
+                  <Td align="right" className="font-mono text-ink-secondary">{t.duration_minutes} min</Td>
+                  <Td>
+                    {t.has_attempted ? (
+                      <Badge tone={t.passed ? 'success' : 'warning'}>
+                        {t.score}/{t.total_marks} ({t.percentage}%) · {t.attempts_count}x
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-ink-muted">Not attempted</span>
+                    )}
+                  </Td>
+                  <Td align="right">
+                    <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <Button
+                        size="sm"
+                        variant={t.has_attempted ? 'secondary' : 'primary'}
+                        onClick={() => setSearchParams({ take: t.id })}
+                      >
+                        {t.has_attempted ? <RotateCcw className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
+                        {t.has_attempted ? 'Retake' : 'Start test'}
+                      </Button>
+                      {t.has_attempted && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setSearchParams({ review: t.id })}
+                        >
+                          Results
+                        </Button>
+                      )}
+                    </div>
+                  </Td>
+                </Tr>
+              ))}
+            </Tbody>
+          </Table>
+        </TableContainer>
       )}
     </div>
   );

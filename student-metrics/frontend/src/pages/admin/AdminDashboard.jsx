@@ -2,33 +2,24 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AdminService } from '../../services/api';
 import {
-  Users,
-  GraduationCap,
-  Layers,
-  HelpCircle,
-  TrendingUp,
-  Award,
-  AlertTriangle,
-  Clock,
-  CheckCircle,
-  FileText,
-  BookOpen,
-  CalendarDays,
-  UserCheck
-} from 'lucide-react';
-import {
-  PieChart,
-  Pie,
-  Cell,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer
+  PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
+  CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
+import { StatRow, StatBlock } from '../../components/ui/StatBlock';
+import { Card, CardHeader, CardBody } from '../../components/ui/Card';
+import { SkeletonPage } from '../../components/ui/EmptyState';
+import { ChevronRight } from 'lucide-react';
+
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: '#FFFFFF',
+  border: '1px solid #E5E7EB',
+  borderRadius: '6px',
+  boxShadow: 'none',
+  fontSize: '12px',
+  color: '#111827',
+};
+
+const DIST_COLORS = ['#15803D', '#B45309', '#B91C1C'];
 
 export const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -52,11 +43,7 @@ export const AdminDashboard = () => {
   };
 
   if (loading || !data) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
+    return <SkeletonPage />;
   }
 
   const kpis = data?.kpis || data?.kpi || {
@@ -68,246 +55,218 @@ export const AdminDashboard = () => {
     average_attendance: 0,
     total_lecturers: 0,
     pending_lecturer_verifications: 0,
-    pending_study_proofs: 0
+    pending_study_proofs: 0,
   };
   const learner_distribution = data?.learner_distribution || data?.charts?.learner_distribution || [];
   const section_averages = data?.section_averages || [];
   const recent_activities = data?.recent_activities || [];
 
-  const COLORS = ['#10B981', '#3B82F6', '#EF4444'];
+  const quickLinks = [
+    {
+      label: 'Faculty verification',
+      meta: `${kpis.total_lecturers} registered • ${kpis.pending_lecturer_verifications} pending`,
+      to: '/admin/lecturers',
+    },
+    {
+      label: 'Configured subjects & sections',
+      meta: `${kpis.total_subjects || 9} VTU subjects across A, B, C`,
+      to: '/admin/sections',
+    },
+    {
+      label: 'Attendance overview',
+      meta: `${kpis.average_attendance}% institutional average`,
+      to: '/admin/attendance',
+    },
+    {
+      label: 'Weekly timetable',
+      meta: 'Monday to Saturday schedule',
+      to: '/admin/timetable',
+    },
+    {
+      label: 'Study materials library',
+      meta: `${kpis.pending_study_proofs} proofs pending review`,
+      to: '/admin/materials',
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="bg-gradient-to-r from-pink-600 via-rose-500 to-pink-500 rounded-2xl p-6 text-white shadow-lg shadow-pink-500/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white/20 text-white border border-white/30">
-            Institutional Oversight
-          </span>
-          <h2 className="text-2xl font-bold mt-2">Executive Academic Dashboard</h2>
-          <p className="text-sm text-pink-100">
-            Monitoring {kpis.total_students} enrolled students across Sections A, B, and C with full faculty governance.
+          <h2 className="text-xl font-semibold text-ink">Institutional overview</h2>
+          <p className="text-sub text-ink-secondary">
+            Monitoring {kpis.total_students} students across Sections A, B, and C.
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <p className="text-xs text-pink-100 uppercase tracking-wider font-semibold">Overall Average</p>
-            <p className="text-2xl font-extrabold text-white">{kpis.overall_average}%</p>
-          </div>
-          <div className="h-10 w-[1px] bg-white/30"></div>
-          <div className="text-right">
-            <p className="text-xs text-pink-100 uppercase tracking-wider font-semibold">Attendance Rate</p>
-            <p className="text-2xl font-extrabold text-white">{kpis.average_attendance}%</p>
-          </div>
+        <div className="flex items-center gap-4 text-xs text-ink-secondary">
+          <span>
+            Fast: <strong className="text-status-success tabular-nums">{kpis.fast_learners}</strong>
+          </span>
+          <span>
+            Average: <strong className="text-status-warning tabular-nums">{kpis.average_learners}</strong>
+          </span>
+          <span>
+            Slow: <strong className="text-status-danger tabular-nums">{kpis.slow_learners}</strong>
+          </span>
         </div>
       </div>
 
-      {/* KPI Cards Row 1 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:shadow-md hover:border-pink-200 transition-all flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Students</p>
-            <h3 className="text-2xl font-bold text-slate-900 mt-1">{kpis.total_students}</h3>
-            <p className="text-xs text-slate-500 mt-1">Sections A (60), B (60), C (60)</p>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-pink-50 text-rose-600 flex items-center justify-center font-bold border border-pink-100">
-            <Users className="w-6 h-6" />
-          </div>
-        </div>
-
-        <div className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:shadow-md hover:border-pink-200 transition-all flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Fast Learners</p>
-            <h3 className="text-2xl font-bold text-emerald-600 mt-1">{kpis.fast_learners}</h3>
-            <p className="text-xs text-emerald-600 mt-1">&ge; 75% Average Score</p>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-            <Award className="w-6 h-6" />
-          </div>
-        </div>
-
-        <div className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:shadow-md hover:border-pink-200 transition-all flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Average Learners</p>
-            <h3 className="text-2xl font-bold text-blue-600 mt-1">{kpis.average_learners}</h3>
-            <p className="text-xs text-blue-600 mt-1">50% - 74% Average Score</p>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-            <TrendingUp className="w-6 h-6" />
-          </div>
-        </div>
-
-        <div className="bg-white/95 p-5 rounded-2xl border border-pink-100 shadow-sm hover:shadow-md hover:border-pink-200 transition-all flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Slow Learners</p>
-            <h3 className="text-2xl font-bold text-red-600 mt-1">{kpis.slow_learners}</h3>
-            <p className="text-xs text-red-600 mt-1">&lt; 50% Remedial Needed</p>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center font-bold">
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-        </div>
-      </div>
-
-      {/* KPI Cards Row 2 - Governance Status (1-Click Navigation) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div
-          onClick={() => navigate('/admin/lecturers')}
-          className="bg-white p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
-        >
-          <div className="w-10 h-10 rounded-lg bg-pink-50 text-rose-600 flex items-center justify-center shrink-0">
-            <GraduationCap className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">Registered Faculty</p>
-            <p className="text-base font-bold text-slate-800">
-              {kpis.total_lecturers} Lecturers ({kpis.pending_lecturer_verifications} Pending)
-            </p>
-          </div>
-        </div>
-
-        <div
-          onClick={() => navigate('/admin/sections')}
-          className="bg-white p-4 rounded-xl border border-pink-100 shadow-sm hover:border-pink-300 cursor-pointer flex items-center gap-3"
-        >
-          <div className="w-10 h-10 rounded-lg bg-rose-50 text-pink-600 flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">Configured Subjects</p>
-            <p className="text-base font-bold text-slate-800">{kpis.total_subjects || 9} VTU Subjects</p>
-          </div>
-        </div>
-
-        <div
+      {/* Top Row: 4 Bordered Stat Blocks */}
+      <StatRow>
+        <StatBlock
+          label="Total students"
+          value={kpis.total_students}
+          delta="Sections A, B, C"
+          onClick={() => navigate('/admin/students')}
+        />
+        <StatBlock
+          label="Overall average"
+          value={`${kpis.overall_average}%`}
+          delta={`${kpis.fast_learners} fast learners`}
+          deltaTone="success"
+          onClick={() => navigate('/admin/analytics')}
+        />
+        <StatBlock
+          label="Average attendance"
+          value={`${kpis.average_attendance}%`}
+          delta={kpis.average_attendance < 75 ? 'Below 75% target' : 'On track'}
+          deltaTone={kpis.average_attendance < 75 ? 'danger' : 'brand'}
           onClick={() => navigate('/admin/attendance')}
-          className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/30 shadow-sm hover:border-emerald-400 cursor-pointer flex items-center gap-3"
-        >
-          <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-            <UserCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-emerald-800">Attendance Overview</p>
-            <p className="text-base font-bold text-emerald-900">{kpis.average_attendance}% Avg</p>
-          </div>
-        </div>
+        />
+        <StatBlock
+          label="Pending verifications"
+          value={kpis.pending_lecturer_verifications + kpis.pending_study_proofs}
+          delta={`${kpis.pending_lecturer_verifications} faculty · ${kpis.pending_study_proofs} proofs`}
+          deltaTone="warning"
+          onClick={() => navigate('/admin/lecturers')}
+        />
+      </StatRow>
 
-        <div
-          onClick={() => navigate('/admin/timetable')}
-          className="bg-white p-4 rounded-xl border border-blue-200 bg-blue-50/30 shadow-sm hover:border-blue-400 cursor-pointer flex items-center gap-3"
-        >
-          <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
-            <CalendarDays className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-blue-800">Weekly Timetable</p>
-            <p className="text-base font-bold text-blue-900">Manage Mon–Sat</p>
-          </div>
-        </div>
-
-        <div
-          onClick={() => navigate('/admin/materials')}
-          className="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/30 shadow-sm hover:border-amber-400 cursor-pointer flex items-center gap-3"
-        >
-          <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-amber-800">Study Materials & Proofs</p>
-            <p className="text-base font-bold text-amber-900">{kpis.pending_study_proofs} Proofs Pending</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Charts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Learner Distribution Chart */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-          <h3 className="text-base font-bold text-slate-800 mb-1">Learner Category Distribution</h3>
-          <p className="text-xs text-slate-500 mb-4">Fast (&ge;75%), Average (50-74%), Slow (&lt;50%)</p>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={learner_distribution}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={85}
-                  paddingAngle={5}
-                  dataKey="count"
-                  label={({ name, percentage }) => `${name.split(' ')[0]}: ${percentage}%`}
-                >
-                  {learner_distribution.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="flex justify-around mt-2 text-xs">
-            <span className="flex items-center gap-1.5 text-emerald-600 font-semibold">
-              <span className="w-3 h-3 rounded-full bg-emerald-500"></span> Fast ({kpis.fast_learners})
-            </span>
-            <span className="flex items-center gap-1.5 text-blue-600 font-semibold">
-              <span className="w-3 h-3 rounded-full bg-blue-500"></span> Average ({kpis.average_learners})
-            </span>
-            <span className="flex items-center gap-1.5 text-red-600 font-semibold">
-              <span className="w-3 h-3 rounded-full bg-red-500"></span> Slow ({kpis.slow_learners})
-            </span>
-          </div>
-        </div>
-
-        {/* Section Performance Bar Chart */}
-        <div className="lg:col-span-7 bg-white/95 p-6 rounded-2xl border border-pink-100 shadow-sm">
-          <h3 className="text-base font-bold text-slate-800 mb-1">Section A vs B vs C Performance</h3>
-          <p className="text-xs text-slate-500 mb-4">Class Average Marks & Attendance Across 60 Students Each</p>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={section_averages} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#FCE7F3" />
-                <XAxis dataKey="section" />
-                <YAxis domain={[0, 100]} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="average" name="Average Marks %" fill="#EC4899" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="attendance" name="Attendance %" fill="#FB7185" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Activities Log */}
-      <div className="bg-white/95 p-6 rounded-2xl border border-pink-100 shadow-sm">
-        <h3 className="text-base font-bold text-slate-800 mb-3">Recent Academic Activities</h3>
-        <div className="divide-y divide-pink-100/70">
-          {recent_activities?.length > 0 ? (
-            recent_activities.map((act) => (
-              <div key={act.id} className="py-3 flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-pink-50 border border-pink-100 flex items-center justify-center shrink-0 mt-0.5">
-                    <CheckCircle className="w-4 h-4 text-rose-500" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">
-                      {act.user_name} &bull; <span className="text-rose-600 font-medium">{act.action}</span>
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">{act.details}</p>
-                  </div>
-                </div>
-                <span className="text-xs text-slate-400 whitespace-nowrap">
-                  {new Date(act.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
+      {/* Asymmetric Main Grid: 2/3 Charts + 1/3 Side Lists */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left 2/3: Charts */}
+        <div className="lg:col-span-8 space-y-6">
+          <Card>
+            <CardHeader
+              title="Section A vs B vs C performance"
+              subtitle="Class mean score and attendance percentage"
+            />
+            <CardBody>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={section_averages} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                    <XAxis dataKey="section" tick={{ fill: '#4B5563', fontSize: 12 }} axisLine={{ stroke: '#E5E7EB' }} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={{ fill: '#4B5563', fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                    <Legend wrapperStyle={{ fontSize: '12px' }} />
+                    <Bar dataKey="average" name="Average marks (%)" fill="#1F4E8C" radius={[4, 4, 0, 0]} barSize={28} />
+                    <Bar dataKey="attendance" name="Attendance (%)" fill="#6B7280" radius={[4, 4, 0, 0]} barSize={28} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
-            ))
-          ) : (
-            <p className="text-sm text-slate-400 py-3">No recent activities recorded.</p>
-          )}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Learner category distribution"
+              subtitle="Fast (≥ 75%), Average (50–74%), Slow (< 50%)"
+            />
+            <CardBody className="grid sm:grid-cols-2 gap-4 items-center">
+              <div className="h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={learner_distribution}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={76}
+                      paddingAngle={2}
+                      dataKey="count"
+                    >
+                      {learner_distribution.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={DIST_COLORS[index % DIST_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="divide-y divide-line border border-line rounded-lg">
+                {[
+                  { label: 'Fast learners', count: kpis.fast_learners, tone: 'bg-status-success', rule: '≥ 75% average' },
+                  { label: 'Average learners', count: kpis.average_learners, tone: 'bg-status-warning', rule: '50% – 74.9%' },
+                  { label: 'Slow learners', count: kpis.slow_learners, tone: 'bg-status-danger', rule: '< 50% average' },
+                ].map((row) => (
+                  <div key={row.label} className="px-3.5 py-2.5 flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-sm ${row.tone}`} />
+                      <div>
+                        <p className="font-medium text-ink">{row.label}</p>
+                        <p className="text-xs text-ink-secondary">{row.rule}</p>
+                      </div>
+                    </div>
+                    <span className="font-semibold text-ink tabular-nums">{row.count}</span>
+                  </div>
+                ))}
+              </div>
+            </CardBody>
+          </Card>
+        </div>
+
+        {/* Right 1/3: Governance Links & Activity */}
+        <div className="lg:col-span-4 space-y-6">
+          <Card>
+            <CardHeader title="Administration" subtitle="Manage portal modules" />
+            <div className="divide-y divide-line">
+              {quickLinks.map((item) => (
+                <button
+                  key={item.to}
+                  type="button"
+                  onClick={() => navigate(item.to)}
+                  className="w-full px-4 py-3 text-left hover:bg-surface-muted transition-colors duration-150 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sub font-medium text-ink truncate">{item.label}</p>
+                    <p className="text-xs text-ink-secondary truncate">{item.meta}</p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="Recent activity" />
+            <div className="divide-y divide-line">
+              {recent_activities?.length > 0 ? (
+                recent_activities.slice(0, 6).map((act) => (
+                  <div key={act.id} className="px-4 py-3 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sub font-medium text-ink truncate">
+                        {act.user_name} · <span className="text-brand">{act.action}</span>
+                      </p>
+                      <p className="text-xs text-ink-secondary mt-0.5 line-clamp-2">{act.details}</p>
+                    </div>
+                    <span className="text-xs text-ink-muted whitespace-nowrap tabular-nums">
+                      {new Date(act.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="px-4 py-6 text-xs text-ink-secondary text-center">
+                  No recent activity logged.
+                </p>
+              )}
+            </div>
+          </Card>
         </div>
       </div>
     </div>
   );
 };
 
+export default AdminDashboard;
