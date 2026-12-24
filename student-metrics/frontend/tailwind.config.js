@@ -6,93 +6,43 @@ export default {
   ],
   theme: {
     extend: {
-      fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-      },
-      fontSize: {
-        xs: ['12px', { lineHeight: '16px' }],
-        sub: ['13px', { lineHeight: '18px' }],
-        sm: ['14px', { lineHeight: '20px' }],
-        base: ['16px', { lineHeight: '24px' }],
-        xl: ['20px', { lineHeight: '28px' }],
-        '2xl': ['24px', { lineHeight: '30px' }],
-        '3xl': ['30px', { lineHeight: '36px' }],
-      },
       colors: {
-        brand: {
-          DEFAULT: '#1F4E8C',
-          hover: '#173D6E',
-          tint: '#EAF1FA',
-          border: '#C7D9F2',
+        navy: {
+          800: '#1e293b',
+          900: '#0f172a',
+          950: '#0a0f1d',
         },
-        app: '#F7F8FA',
-        surface: {
-          DEFAULT: '#FFFFFF',
-          muted: '#F9FAFB',
-        },
-        line: {
-          DEFAULT: '#E5E7EB',
-          strong: '#D1D5DB',
-        },
-        ink: {
-          DEFAULT: '#111827',
-          secondary: '#4B5563',
-          muted: '#9CA3AF',
-        },
-        status: {
-          success: '#15803D',
-          'success-bg': '#ECFDF3',
-          'success-border': '#BBF7D0',
-          warning: '#B45309',
-          'warning-bg': '#FFFBEB',
-          'warning-border': '#FDE68A',
-          danger: '#B91C1C',
-          'danger-bg': '#FEF2F2',
-          'danger-border': '#FECACA',
-        },
-        // Keep legacy semantic aliases mapped cleanly to flat institutional tokens
         primary: {
-          50: '#EAF1FA',
-          100: '#D6E4F5',
-          500: '#1F4E8C',
-          600: '#1F4E8C',
-          700: '#173D6E',
+          50: '#eff6ff',
+          100: '#dbeafe',
+          500: '#3b82f6',
+          600: '#2563eb',
+          700: '#1d4ed8',
         },
         fast: {
-          50: '#ECFDF3',
-          100: '#D1FAE5',
-          500: '#15803D',
-          600: '#15803D',
-          700: '#15803D',
+          50: '#ecfdf5',
+          100: '#d1fae5',
+          500: '#10b981',
+          600: '#059669',
+          700: '#047857',
         },
         average: {
-          50: '#FFFBEB',
-          100: '#FEF3C7',
-          500: '#B45309',
-          600: '#B45309',
-          700: '#B45309',
+          50: '#eff6ff',
+          100: '#dbeafe',
+          500: '#3b82f6',
+          600: '#2563eb',
+          700: '#1d4ed8',
         },
         slow: {
-          50: '#FEF2F2',
-          100: '#FEE2E2',
-          500: '#B91C1C',
-          600: '#B91C1C',
-          700: '#B91C1C',
-        },
-      },
-      borderRadius: {
-        none: '0px',
-        sm: '4px',
-        DEFAULT: '6px',
-        md: '6px',
-        lg: '8px',
-        full: '9999px',
-      },
-      boxShadow: {
-        none: 'none',
-        popover: '0 4px 16px rgba(17, 24, 39, 0.08)',
-      },
+          50: '#fef2f2',
+          100: '#fee2e2',
+          500: '#ef4444',
+          600: '#dc2626',
+          700: '#b91c1c',
+        }
+      }
     },
   },
   plugins: [],
-};
+}
+

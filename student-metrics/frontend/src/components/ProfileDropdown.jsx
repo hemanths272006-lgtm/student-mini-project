@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, LogOut, LayoutDashboard, Settings } from 'lucide-react';
+import { ChevronDown, LogOut, LayoutDashboard, Settings, ShieldCheck, GraduationCap, UserCheck } from 'lucide-react';
 
 export default function ProfileDropdown({ user, roleLabel, onLogout, homePath, settingsPath }) {
   const [open, setOpen] = useState(false);
@@ -15,101 +15,78 @@ export default function ProfileDropdown({ user, roleLabel, onLogout, homePath, s
     return () => document.removeEventListener('mousedown', onOutside);
   }, []);
 
-  const initials = (user?.name || 'U')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0].toUpperCase())
-    .join('');
+  const RoleIcon = user?.role === 'admin' ? ShieldCheck : user?.role === 'lecturer' ? UserCheck : GraduationCap;
 
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className="h-9 flex items-center gap-2 pl-2 pr-2.5 rounded bg-white border border-line-strong hover:bg-surface-muted transition-colors duration-150"
+        className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-xl bg-white border border-pink-200/80 hover:border-pink-300 shadow-xs transition-all cursor-pointer"
       >
-        {user?.picture ? (
-          <img
-            src={user.picture}
-            alt={user?.name || 'Profile'}
-            className="w-6 h-6 rounded-full border border-line object-cover"
-          />
-        ) : (
-          <div className="w-6 h-6 rounded-full bg-brand-tint text-brand border border-brand-border flex items-center justify-center text-xs font-semibold">
-            {initials}
-          </div>
-        )}
+        <img
+          src={user?.picture || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
+          alt={user?.name}
+          className="w-7 h-7 rounded-full border border-pink-300 object-cover"
+        />
         <div className="hidden sm:block text-left">
-          <p className="text-sub font-medium text-ink leading-none max-w-[130px] truncate">
+          <p className="text-xs font-bold text-slate-800 leading-tight max-w-[130px] truncate">
             {user?.name || 'User'}
           </p>
+          <p className="text-[10px] text-rose-600 font-medium leading-tight">{roleLabel}</p>
         </div>
-        <ChevronDown
-          className={`w-3.5 h-3.5 text-ink-secondary transition-transform duration-150 ${
-            open ? 'rotate-180 text-brand' : ''
-          }`}
-        />
+        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${open ? 'rotate-180 text-rose-600' : ''}`} />
       </button>
 
       {open && (
-        <div
-          role="menu"
-          className="absolute right-0 mt-1.5 w-60 bg-white rounded-lg border border-line shadow-popover overflow-hidden z-50"
-        >
-          <div className="p-3 bg-surface-muted border-b border-line">
-            <p className="text-sm font-semibold text-ink truncate">{user?.name || 'User'}</p>
-            <p className="text-xs text-ink-secondary truncate">{user?.email}</p>
-            <span className="mt-1.5 inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-sm bg-brand-tint text-brand border border-brand-border">
-              {roleLabel}
-            </span>
+        <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl border border-pink-100 shadow-2xl shadow-pink-500/15 overflow-hidden z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+          <div className="p-3.5 bg-gradient-to-r from-pink-50 to-rose-50/80 border-b border-pink-100">
+            <div className="flex items-center gap-2.5">
+              <img
+                src={user?.picture || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
+                alt={user?.name}
+                className="w-9 h-9 rounded-full border-2 border-pink-300 object-cover"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 truncate">{user?.name}</p>
+                <p className="text-[11px] text-slate-500 truncate">{user?.email}</p>
+              </div>
+            </div>
+            <div className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white text-rose-600 border border-pink-200">
+              <RoleIcon className="w-3 h-3" />
+              <span>{roleLabel}</span>
+            </div>
           </div>
 
           <div className="p-1.5 space-y-0.5">
             {homePath && (
               <button
                 type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  navigate(homePath);
-                }}
-                className="w-full flex items-center gap-2 px-2.5 py-2 text-sub font-medium text-ink hover:bg-surface-muted rounded transition-colors duration-150 text-left"
+                onClick={() => { setOpen(false); navigate(homePath); }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-pink-50 hover:text-rose-700 rounded-xl transition-colors text-left"
               >
-                <LayoutDashboard className="w-4 h-4 text-ink-secondary" />
-                <span>Portal overview</span>
+                <LayoutDashboard className="w-4 h-4 text-pink-500" />
+                <span>Portal Overview</span>
               </button>
             )}
             {settingsPath && (
               <button
                 type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  navigate(settingsPath);
-                }}
-                className="w-full flex items-center gap-2 px-2.5 py-2 text-sub font-medium text-ink hover:bg-surface-muted rounded transition-colors duration-150 text-left"
+                onClick={() => { setOpen(false); navigate(settingsPath); }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-pink-50 hover:text-rose-700 rounded-xl transition-colors text-left"
               >
-                <Settings className="w-4 h-4 text-ink-secondary" />
-                <span>Settings & database</span>
+                <Settings className="w-4 h-4 text-pink-500" />
+                <span>Account & Database Settings</span>
               </button>
             )}
-          </div>
-
-          <div className="p-1.5 border-t border-line">
+            <div className="my-1 border-t border-pink-100" />
             <button
               type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onLogout?.();
-              }}
-              className="w-full flex items-center gap-2 px-2.5 py-2 text-sub font-medium text-status-danger hover:bg-status-danger-bg rounded transition-colors duration-150 text-left"
+              onClick={() => { setOpen(false); onLogout?.(); }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors text-left"
             >
               <LogOut className="w-4 h-4" />
-              <span>Sign out</span>
+              <span>Sign Out Safely</span>
             </button>
           </div>
         </div>

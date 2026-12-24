@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, AlertCircle } from 'lucide-react';
+import { X, Save, AlertCircle, Sparkles } from 'lucide-react';
 import { CategoryBadge } from './Badge';
 import { StudentService, DEFAULT_VTU_SUBJECTS } from '../services/api';
 import CustomSelect from './CustomSelect';
@@ -163,46 +163,44 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true">
-      <div className="bg-white rounded-lg shadow-popover border border-line w-full max-w-3xl my-8 overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl my-8 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="h-14 px-5 border-b border-line flex items-center justify-between">
+        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
           <div>
-            <h3 className="text-base font-semibold text-ink">
-              {isEdit ? 'Edit student details' : 'Add student'}
+            <h3 className="text-base font-bold tracking-tight">
+              {isEdit ? 'Edit Student Details' : 'Add New Student'}
             </h3>
-            <p className="text-xs text-ink-secondary">
-              {isEdit ? `USN: ${student.usn}` : 'Register a student and enter assessment marks'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isEdit ? `Modifying records for USN: ${student.usn}` : 'Register a student and enter assessment marks'}
             </p>
           </div>
           <button
-            type="button"
             onClick={onClose}
-            aria-label="Close modal"
-            className="p-1.5 rounded text-ink-secondary hover:text-ink hover:bg-surface-muted transition-colors duration-150"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
           {error && (
-            <div className="p-3 bg-status-danger-bg border border-status-danger-border text-status-danger text-xs rounded flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
               <span>{error}</span>
             </div>
           )}
 
           {/* Student Basic Information Grid */}
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-3">
-              Student information
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+              1. Student Basic Information
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-sub font-medium text-ink mb-1">
-                  Student name *
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Student Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -210,13 +208,13 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
                   placeholder="e.g. Aarav Sharma"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand transition-colors duration-150"
+                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                 />
               </div>
 
               <div>
-                <label className="block text-sub font-medium text-ink mb-1">
-                  USN *
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  USN (University Seat No) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -225,7 +223,7 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
                   placeholder="e.g. 1MS24CS201"
                   value={formData.usn}
                   onChange={(e) => setFormData({ ...formData, usn: e.target.value.toUpperCase() })}
-                  className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand transition-colors duration-150 disabled:opacity-60 disabled:bg-surface-muted disabled:cursor-not-allowed uppercase font-mono"
+                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all disabled:opacity-60 disabled:cursor-not-allowed uppercase font-mono"
                 />
               </div>
 
@@ -243,7 +241,7 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
               </div>
 
               <div>
-                <label className="block text-sub font-medium text-ink mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Semester
                 </label>
                 <input
@@ -252,13 +250,13 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
                   max="8"
                   value={formData.semester}
                   onChange={(e) => setFormData({ ...formData, semester: parseInt(e.target.value) || 4 })}
-                  className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand transition-colors duration-150"
+                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                 />
               </div>
 
               <div>
-                <label className="block text-sub font-medium text-ink mb-1">
-                  Attendance (%)
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Attendance Percentage (%)
                 </label>
                 <input
                   type="number"
@@ -267,15 +265,17 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
                   max="100"
                   value={formData.attendance}
                   onChange={(e) => setFormData({ ...formData, attendance: parseFloat(e.target.value) || 0 })}
-                  className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand transition-colors duration-150"
+                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
                 />
               </div>
 
-              {/* Live Classification Summary */}
-              <div className="bg-surface-muted border border-line rounded-lg px-3.5 py-2.5 flex flex-col justify-center">
-                <span className="text-xs font-medium text-ink-secondary">Computed category</span>
-                <div className="flex items-center justify-between mt-1">
-                  <span className="text-base font-semibold text-ink tabular-nums">{liveAvg}%</span>
+              {/* Live Preview Card */}
+              <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3 flex flex-col justify-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" /> Live Classification
+                </span>
+                <div className="flex items-center justify-between mt-1.5">
+                  <span className="text-lg font-extrabold text-blue-950">{liveAvg}%</span>
                   <CategoryBadge category={liveCategory} size="sm" />
                 </div>
               </div>
@@ -284,20 +284,20 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
 
           {/* Marks Entry Section */}
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-                Assessment marks (out of 100)
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                2. Assessment Marks (Out of 100)
               </h4>
-              <div className="flex gap-1 bg-surface-muted border border-line p-0.5 rounded">
+              <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
                 {TESTS.map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => setActiveTestTab(t)}
-                    className={`h-7 px-2.5 text-xs font-medium rounded-sm transition-colors duration-150 ${
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
                       activeTestTab === t
-                        ? 'bg-brand text-white'
-                        : 'text-ink-secondary hover:text-ink'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     {t}
@@ -306,13 +306,13 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
               </div>
             </div>
 
-            <div className="bg-surface-muted border border-line rounded-lg p-3.5">
+            <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {SUBJECTS.map((sub) => {
                   const currentScore = marksMatrix[sub]?.[activeTestTab] ?? 70;
                   return (
-                    <div key={sub} className="bg-white p-3 rounded border border-line">
-                      <label className="block text-xs font-medium text-ink-secondary mb-1 truncate">
+                    <div key={sub} className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs">
+                      <label className="block text-xs font-medium text-slate-700 mb-1 truncate">
                         {sub}
                       </label>
                       <div className="relative">
@@ -323,9 +323,9 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
                           max="100"
                           value={currentScore}
                           onChange={(e) => handleMarkChange(sub, activeTestTab, e.target.value)}
-                          className="w-full h-9 px-3 pr-12 text-sm font-medium text-ink bg-white border border-line-strong rounded focus:border-brand tabular-nums"
+                          className="w-full px-3 py-1.5 text-sm font-semibold text-slate-900 bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
                         />
-                        <span className="absolute right-3 top-2.5 text-xs text-ink-muted">/ 100</span>
+                        <span className="absolute right-3 top-2 text-xs text-slate-400">/ 100</span>
                       </div>
                     </div>
                   );
@@ -336,22 +336,21 @@ export default function StudentModal({ isOpen, onClose, onSave, student = null }
         </form>
 
         {/* Footer Actions */}
-        <div className="px-5 py-3 bg-surface-muted border-t border-line flex items-center justify-end gap-2">
+        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-3.5 text-sub font-medium text-ink bg-white border border-line-strong rounded hover:bg-surface-muted transition-colors duration-150"
+            className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
           >
             Cancel
           </button>
           <button
-            type="button"
             onClick={handleSubmit}
             disabled={loading}
-            className="h-9 inline-flex items-center gap-1.5 px-4 text-sub font-medium text-white bg-brand hover:bg-brand-hover rounded transition-colors duration-150 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm shadow-blue-500/20 transition-all disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>{loading ? 'Saving...' : isEdit ? 'Save changes' : 'Create student'}</span>
+            <span>{loading ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Student'}</span>
           </button>
         </div>
       </div>

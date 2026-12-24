@@ -8,11 +8,10 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-app p-6">
-        <div className="bg-white border border-line rounded-lg px-6 py-5 w-full max-w-sm space-y-3">
-          <div className="h-4 bg-line rounded w-40" />
-          <div className="h-3 bg-surface-muted rounded w-full" />
-          <p className="text-sub text-ink-secondary">Verifying session...</p>
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-white via-pink-50 to-rose-100">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 border-4 border-pink-500 border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-slate-600 font-medium text-sm">Verifying authorization...</p>
         </div>
       </div>
     );
@@ -23,6 +22,7 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
+    // Redirect user to their own portal dashboard
     if (user.role === 'admin') return <Navigate to="/admin" replace />;
     if (user.role === 'lecturer') return <Navigate to="/lecturer" replace />;
     if (user.role === 'student') return <Navigate to="/student" replace />;
@@ -31,3 +31,4 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
 
   return children;
 };
+

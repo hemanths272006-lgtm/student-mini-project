@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Layers } from 'lucide-react';
+import { CalendarDays, Clock, BookOpen, Layers } from 'lucide-react';
 import { LecturerService } from '../../services/api';
 import TimetableGrid from '../../components/TimetableGrid';
 import CustomSelect from '../../components/CustomSelect';
-import { Badge } from '../../components/ui/Badge';
-import { SkeletonPage } from '../../components/ui/EmptyState';
 
 export const LecturerTimetable = () => {
   const [data, setData] = useState({ lecturer_name: '', entries: [] });
@@ -41,20 +39,31 @@ export const LecturerTimetable = () => {
   ).length;
 
   if (loading) {
-    return <SkeletonPage />;
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-ink">Teaching timetable</h2>
-          <p className="text-sub text-ink-secondary">
-            {data.lecturer_name} · Monday to Saturday assigned periods
-          </p>
+    <div className="space-y-6">
+      <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
+            <CalendarDays className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">
+              My Assigned Teaching Timetable
+            </h1>
+            <p className="text-sm text-slate-500">
+              {data.lecturer_name} • Monday to Saturday Assigned Classes
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="w-48">
             <CustomSelect
               value={sectionFilter}
@@ -66,12 +75,15 @@ export const LecturerTimetable = () => {
               ]}
             />
           </div>
-          <Badge tone="brand">{teachingCount} periods</Badge>
+          <div className="px-3.5 py-2.5 rounded-xl bg-pink-50 border border-pink-200 text-xs font-bold text-rose-700 flex items-center gap-1.5">
+            <BookOpen className="w-4 h-4 text-pink-500" />
+            <span>{teachingCount} Teaching Periods</span>
+          </div>
         </div>
       </div>
 
       {error && (
-        <div className="px-4 py-2.5 rounded bg-status-danger-bg border border-status-danger-border text-status-danger text-sub">
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
           {error}
         </div>
       )}
@@ -80,5 +92,3 @@ export const LecturerTimetable = () => {
     </div>
   );
 };
-
-export default LecturerTimetable;

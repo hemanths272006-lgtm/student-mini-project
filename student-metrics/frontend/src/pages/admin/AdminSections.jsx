@@ -1,11 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { AdminService } from '../../services/api';
-import { Search, Eye } from 'lucide-react';
+import {
+  Layers,
+  Users,
+  Award,
+  TrendingUp,
+  AlertTriangle,
+  Search,
+  Eye,
+  FileSpreadsheet
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { CategoryBadge, TrendBadge } from '../../components/Badge';
-import { TableContainer, Table, Thead, Th, Tbody, Tr, Td } from '../../components/ui/Table';
-import { Button } from '../../components/ui/Button';
-import { EmptyState, SkeletonTable } from '../../components/ui/EmptyState';
 
 export const AdminSections = () => {
   const [activeSection, setActiveSection] = useState('A');
@@ -38,125 +43,158 @@ export const AdminSections = () => {
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-ink">Sections</h2>
-          <p className="text-sub text-ink-secondary">
-            Compare academic standing and cohort distribution across Sections A, B, and C.
+          <h2 className="text-xl font-bold text-slate-900">Section Management & Governance</h2>
+          <p className="text-sm text-slate-500">
+            Compare Section A, Section B, and Section C with exactly 60 students each.
           </p>
         </div>
 
-        <div className="inline-flex items-center bg-white border border-line rounded p-0.5">
+        {/* Section Tabs */}
+        <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
           {['A', 'B', 'C'].map((sec) => (
             <button
               key={sec}
-              type="button"
               onClick={() => setActiveSection(sec)}
-              className={`h-8 px-3.5 rounded-sm text-xs font-medium transition-colors duration-150 ${
+              className={`px-5 py-2 rounded-lg text-sm font-bold transition-all ${
                 activeSection === sec
-                  ? 'bg-brand text-white'
-                  : 'text-ink-secondary hover:text-ink'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
               }`}
             >
-              Section {sec}
+              Section {sec} (60 Students)
             </button>
           ))}
         </div>
       </div>
 
       {loading || !data ? (
-        <SkeletonTable rows={8} cols={7} />
+        <div className="p-16 text-center">
+          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+        </div>
       ) : (
         <>
-          <div className="bg-white border border-line rounded-lg grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-line">
-            <div className="px-4 py-3.5">
-              <div className="text-xs text-ink-secondary">Enrolled</div>
-              <div className="text-xl font-semibold text-ink tabular-nums mt-0.5">{data.total_students}</div>
+          {/* Section Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+              <p className="text-xs text-slate-500 font-semibold uppercase">Total Enrolled</p>
+              <h3 className="text-2xl font-bold text-slate-900 mt-1">{data.total_students} Students</h3>
+              <p className="text-xs text-slate-400 mt-0.5">Section {activeSection}</p>
             </div>
-            <div className="px-4 py-3.5">
-              <div className="text-xs text-ink-secondary">Class average</div>
-              <div className="text-xl font-semibold text-brand tabular-nums mt-0.5">{data.average_score}%</div>
+
+            <div className="bg-white p-4 rounded-xl border border-blue-200 shadow-sm">
+              <p className="text-xs text-blue-600 font-semibold uppercase">Class Average</p>
+              <h3 className="text-2xl font-bold text-blue-700 mt-1">{data.average_score}%</h3>
+              <p className="text-xs text-blue-500 mt-0.5">Across All Assessments</p>
             </div>
-            <div className="px-4 py-3.5">
-              <div className="text-xs text-ink-secondary">Fast learners (≥75%)</div>
-              <div className="text-xl font-semibold text-status-success tabular-nums mt-0.5">{data.fast_learners}</div>
+
+            <div className="bg-white p-4 rounded-xl border border-emerald-200 shadow-sm">
+              <p className="text-xs text-emerald-600 font-semibold uppercase">Fast Learners</p>
+              <h3 className="text-2xl font-bold text-emerald-700 mt-1">{data.fast_learners}</h3>
+              <p className="text-xs text-emerald-500 mt-0.5">&ge; 75% Score</p>
             </div>
-            <div className="px-4 py-3.5">
-              <div className="text-xs text-ink-secondary">Average (50–74%)</div>
-              <div className="text-xl font-semibold text-status-warning tabular-nums mt-0.5">{data.average_learners}</div>
+
+            <div className="bg-white p-4 rounded-xl border border-indigo-200 shadow-sm">
+              <p className="text-xs text-indigo-600 font-semibold uppercase">Average Learners</p>
+              <h3 className="text-2xl font-bold text-indigo-700 mt-1">{data.average_learners}</h3>
+              <p className="text-xs text-indigo-500 mt-0.5">50% - 74% Score</p>
             </div>
-            <div className="px-4 py-3.5">
-              <div className="text-xs text-ink-secondary">Slow learners (&lt;50%)</div>
-              <div className="text-xl font-semibold text-status-danger tabular-nums mt-0.5">{data.slow_learners}</div>
+
+            <div className="bg-white p-4 rounded-xl border border-red-200 shadow-sm">
+              <p className="text-xs text-red-600 font-semibold uppercase">Slow Learners</p>
+              <h3 className="text-2xl font-bold text-red-700 mt-1">{data.slow_learners}</h3>
+              <p className="text-xs text-red-500 mt-0.5">&lt; 50% Remedial</p>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="relative w-full sm:max-w-sm">
-              <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder={`Search Section ${activeSection} by name or USN...`}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-9 pl-8 pr-3 bg-white border border-line-strong rounded text-sm focus:border-brand"
-              />
-            </div>
-            <span className="text-xs text-ink-secondary">
-              Showing {filteredStudents.length} of {students.length} students
-            </span>
-          </div>
-
-          {filteredStudents.length === 0 ? (
-            <EmptyState
-              message="No students match your search query."
-              actionLabel="Clear search"
-              onAction={() => setSearch('')}
+          {/* Search bar */}
+          <div className="relative max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+            <input
+              type="text"
+              placeholder={`Search ${activeSection} students by name or USN...`}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-          ) : (
-            <TableContainer>
-              <Table>
-                <Thead>
+          </div>
+
+          {/* Student Table */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="font-bold text-slate-800 text-sm">
+                Enrolled Students in Section {activeSection} ({filteredStudents.length} of {students.length})
+              </h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-slate-600">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 tracking-wider">
                   <tr>
-                    <Th>USN</Th>
-                    <Th>Student name</Th>
-                    <Th align="right">Attendance</Th>
-                    <Th align="right">Overall avg</Th>
-                    <Th>Category</Th>
-                    <Th>Trend</Th>
-                    <Th align="right">Report</Th>
+                    <th className="px-6 py-3.5">USN</th>
+                    <th className="px-6 py-3.5">Student Name</th>
+                    <th className="px-6 py-3.5">Attendance</th>
+                    <th className="px-6 py-3.5">Overall Avg</th>
+                    <th className="px-6 py-3.5">Learner Category</th>
+                    <th className="px-6 py-3.5">Trend</th>
+                    <th className="px-6 py-3.5 text-right">Actions</th>
                   </tr>
-                </Thead>
-                <Tbody>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
                   {filteredStudents.map((s) => (
-                    <Tr key={s.id}>
-                      <Td className="font-mono text-xs text-ink-secondary">{s.usn}</Td>
-                      <Td className="font-medium text-ink">{s.name}</Td>
-                      <Td numeric>{s.attendance}%</Td>
-                      <Td numeric className="font-semibold">{s.overall_average}%</Td>
-                      <Td>
-                        <CategoryBadge category={s.category} />
-                      </Td>
-                      <Td>
-                        <TrendBadge trend={s.trend} />
-                      </Td>
-                      <Td align="right">
-                        <Button variant="secondary" size="sm" onClick={() => navigate(`/report/${s.id}`)}>
+                    <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-6 py-3.5 font-mono font-semibold text-slate-900">{s.usn}</td>
+                      <td className="px-6 py-3.5 font-medium text-slate-900">{s.name}</td>
+                      <td className="px-6 py-3.5">
+                        <span className="font-semibold text-slate-800">{s.attendance}%</span>
+                      </td>
+                      <td className="px-6 py-3.5 font-bold text-slate-900">{s.overall_average}%</td>
+                      <td className="px-6 py-3.5">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                            s.category === 'Fast Learner'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : s.category === 'Average Learner'
+                              ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                              : 'bg-red-50 text-red-700 border border-red-200'
+                          }`}
+                        >
+                          {s.category}
+                        </span>
+                      </td>
+                      <td className="px-6 py-3.5">
+                        <span
+                          className={`text-xs font-semibold ${
+                            s.trend === 'Improving'
+                              ? 'text-emerald-600'
+                              : s.trend === 'Declining'
+                              ? 'text-red-600'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          {s.trend}
+                        </span>
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        <button
+                          onClick={() => navigate(`/report/${s.id}`)}
+                          className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5"
+                        >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>Report</span>
-                        </Button>
-                      </Td>
-                    </Tr>
+                          <span>View Report</span>
+                        </button>
+                      </td>
+                    </tr>
                   ))}
-                </Tbody>
-              </Table>
-            </TableContainer>
-          )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </>
       )}
     </div>
   );
 };
 
-export default AdminSections;

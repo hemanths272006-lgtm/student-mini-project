@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarDays, Plus, Layers, BookOpen, Clock, User, Save } from 'lucide-react';
+import {
+  CalendarDays, Plus, Layers, BookOpen, Clock, MapPin, User, X, Save, CheckCircle2
+} from 'lucide-react';
 import { AdminService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
 import TimetableGrid from '../../components/TimetableGrid';
 import CustomSelect from '../../components/CustomSelect';
-import { Button } from '../../components/ui/Button';
-import { Modal } from '../../components/ui/Modal';
-import { SkeletonPage } from '../../components/ui/EmptyState';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PERIOD_PRESETS = [
@@ -28,6 +27,7 @@ export const AdminTimetable = () => {
   const [banner, setBanner] = useState('');
   const [error, setError] = useState('');
 
+  // Modal state for Create / Edit slot
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({
@@ -107,12 +107,7 @@ export const AdminTimetable = () => {
         period_number: Number(pNum),
         start_time: preset.start,
         end_time: preset.end,
-        slot_type:
-          preset.type === 'Break' || preset.type === 'Lunch'
-            ? preset.type
-            : prev.slot_type === 'Break' || prev.slot_type === 'Lunch'
-            ? 'Lecture'
-            : prev.slot_type,
+        slot_type: preset.type === 'Break' || preset.type === 'Lunch' ? preset.type : prev.slot_type === 'Break' || prev.slot_type === 'Lunch' ? 'Lecture' : prev.slot_type,
       }));
     }
   };
@@ -132,7 +127,7 @@ export const AdminTimetable = () => {
       };
       if (editingId) {
         await AdminService.updateTimetableSlot(editingId, payload);
-        setBanner('Timetable slot updated.');
+        setBanner('Timetable slot updated immediately.');
       } else {
         await AdminService.createTimetableSlot(payload);
         setBanner('New timetable period created.');
@@ -160,16 +155,22 @@ export const AdminTimetable = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-ink">Master timetable</h2>
-          <p className="text-sub text-ink-secondary">
-            Manage Monday–Saturday periods, breaks, labs, faculty, and classrooms.
-          </p>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
+            <CalendarDays className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">Master Timetable Management</h1>
+            <p className="text-sm text-slate-500">
+              Manage Monday–Saturday periods, breaks, labs, faculty & rooms across sections
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="w-44">
             <CustomSelect
               value={sectionFilter}
@@ -182,16 +183,23 @@ export const AdminTimetable = () => {
               ]}
             />
           </div>
-          <Button onClick={openCreateModal}>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md shadow-pink-500/25 hover:opacity-95 transition-all"
+          >
             <Plus className="w-4 h-4" />
-            <span>Add slot</span>
-          </Button>
+            <span>Add Class / Break Slot</span>
+          </button>
         </div>
       </div>
 
       {banner && (
-        <div className="px-4 py-2.5 rounded bg-status-success-bg border border-status-success-border text-status-success text-sub flex items-center justify-between">
-          <span>{banner}</span>
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4" />
+            {banner}
+          </span>
           <button type="button" onClick={() => setBanner('')} className="text-xs underline">
             Dismiss
           </button>
@@ -199,13 +207,15 @@ export const AdminTimetable = () => {
       )}
 
       {error && (
-        <div className="px-4 py-2.5 rounded bg-status-danger-bg border border-status-danger-border text-status-danger text-sub">
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
           {error}
         </div>
       )}
 
       {loading ? (
-        <SkeletonPage />
+        <div className="flex items-center justify-center h-64">
+          <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin" />
+        </div>
       ) : (
         <TimetableGrid
           entries={entries}
@@ -215,141 +225,171 @@ export const AdminTimetable = () => {
         />
       )}
 
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editingId ? 'Edit timetable slot' : 'Add timetable slot'}
-        maxWidth="max-w-lg"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="admin-timetable-form" disabled={saving}>
-              <Save className="w-4 h-4" />
-              <span>{saving ? 'Saving...' : editingId ? 'Update slot' : 'Create slot'}</span>
-            </Button>
-          </>
-        }
-      >
-        <form id="admin-timetable-form" onSubmit={handleSaveSlot} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <CustomSelect
-              label="Section"
-              value={form.section}
-              onChange={(val) => setForm((f) => ({ ...f, section: val }))}
-              icon={Layers}
-              options={[
-                { value: 'A', label: 'Section A' },
-                { value: 'B', label: 'Section B' },
-                { value: 'C', label: 'Section C' },
-              ]}
-            />
-            <CustomSelect
-              label="Weekday"
-              value={form.day_of_week}
-              onChange={(val) => setForm((f) => ({ ...f, day_of_week: val }))}
-              icon={CalendarDays}
-              options={DAYS.map((d) => ({ value: d, label: d }))}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <CustomSelect
-              label="Period slot"
-              value={form.period_number}
-              onChange={handlePeriodPresetChange}
-              icon={Clock}
-              options={PERIOD_PRESETS.map((p) => ({
-                value: p.value,
-                label: p.label.split(' (')[0],
-                sublabel: p.label.split('(')[1]?.replace(')', ''),
-              }))}
-            />
-            <CustomSelect
-              label="Slot type"
-              value={form.slot_type}
-              onChange={(val) => setForm((f) => ({ ...f, slot_type: val }))}
-              options={[
-                { value: 'Lecture', label: 'Theory Lecture' },
-                { value: 'Lab', label: 'Practical / Lab' },
-                { value: 'Break', label: 'Morning Break' },
-                { value: 'Lunch', label: 'Lunch Break' },
-              ]}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="block text-sub font-medium text-ink">Start time</label>
-              <input
-                type="text"
-                required
-                value={form.start_time}
-                onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))}
-                className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand"
-              />
+      {/* Add / Edit Slot Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-pink-100 pb-3">
+              <h3 className="text-lg font-bold text-slate-900">
+                {editingId ? 'Edit Timetable Period' : 'Add Timetable Slot'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-pink-50 text-slate-400 hover:text-rose-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <div className="space-y-1">
-              <label className="block text-sub font-medium text-ink">End time</label>
-              <input
-                type="text"
-                required
-                value={form.end_time}
-                onChange={(e) => setForm((f) => ({ ...f, end_time: e.target.value }))}
-                className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand"
-              />
-            </div>
-          </div>
 
-          {form.slot_type !== 'Break' && form.slot_type !== 'Lunch' && (
-            <>
-              <CustomSelect
-                label="Subject"
-                value={form.subject_id}
-                onChange={(val) => setForm((f) => ({ ...f, subject_id: val }))}
-                icon={BookOpen}
-                searchable
-                options={subjects.map((s) => ({
-                  value: s.id,
-                  label: s.name,
-                  badge: s.code,
-                }))}
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <form onSubmit={handleSaveSlot} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
                 <CustomSelect
-                  label="Assigned lecturer"
-                  value={form.lecturer_name}
-                  onChange={(val) => setForm((f) => ({ ...f, lecturer_name: val }))}
-                  icon={User}
-                  searchable
+                  label="Section"
+                  value={form.section}
+                  onChange={(val) => setForm((f) => ({ ...f, section: val }))}
+                  icon={Layers}
                   options={[
-                    ...lecturers.map((l) => ({
-                      value: l.name,
-                      label: l.name,
-                      badge: l.employee_id,
-                    })),
-                    { value: 'Dept. Activity Coordinator', label: 'Dept. Activity Coordinator' },
+                    { value: 'A', label: 'Section A' },
+                    { value: 'B', label: 'Section B' },
+                    { value: 'C', label: 'Section C' },
                   ]}
                 />
-                <div className="space-y-1">
-                  <label className="block text-sub font-medium text-ink">Classroom / Lab</label>
+                <CustomSelect
+                  label="Weekday"
+                  value={form.day_of_week}
+                  onChange={(val) => setForm((f) => ({ ...f, day_of_week: val }))}
+                  icon={CalendarDays}
+                  options={DAYS.map((d) => ({ value: d, label: d }))}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <CustomSelect
+                  label="Period Slot"
+                  value={form.period_number}
+                  onChange={handlePeriodPresetChange}
+                  icon={Clock}
+                  options={PERIOD_PRESETS.map((p) => ({
+                    value: p.value,
+                    label: p.label.split(' (')[0],
+                    sublabel: p.label.split('(')[1]?.replace(')', ''),
+                  }))}
+                />
+                <CustomSelect
+                  label="Slot Type"
+                  value={form.slot_type}
+                  onChange={(val) => setForm((f) => ({ ...f, slot_type: val }))}
+                  options={[
+                    { value: 'Lecture', label: 'Theory Lecture' },
+                    { value: 'Lab', label: 'Practical / Lab' },
+                    { value: 'Break', label: 'Morning Break' },
+                    { value: 'Lunch', label: 'Lunch Break' },
+                  ]}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Start Time
+                  </label>
                   <input
                     type="text"
-                    value={form.room_number}
-                    onChange={(e) => setForm((f) => ({ ...f, room_number: e.target.value }))}
-                    placeholder="CR-501 / Web-Lab-1"
-                    className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand"
+                    required
+                    value={form.start_time}
+                    onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))}
+                    className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    End Time
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.end_time}
+                    onChange={(e) => setForm((f) => ({ ...f, end_time: e.target.value }))}
+                    className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
                   />
                 </div>
               </div>
-            </>
-          )}
-        </form>
-      </Modal>
+
+              {form.slot_type !== 'Break' && form.slot_type !== 'Lunch' && (
+                <>
+                  <CustomSelect
+                    label="Subject"
+                    value={form.subject_id}
+                    onChange={(val) => setForm((f) => ({ ...f, subject_id: val }))}
+                    icon={BookOpen}
+                    searchable
+                    options={subjects.map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                      badge: s.code,
+                    }))}
+                  />
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <CustomSelect
+                      label="Assigned Lecturer"
+                      value={form.lecturer_name}
+                      onChange={(val) => setForm((f) => ({ ...f, lecturer_name: val }))}
+                      icon={User}
+                      searchable
+                      options={[
+                        ...lecturers.map((l) => ({
+                          value: l.name,
+                          label: l.name,
+                          badge: l.employee_id,
+                        })),
+                        { value: 'Dept. Activity Coordinator', label: 'Dept. Activity Coordinator' },
+                      ]}
+                    />
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                        Classroom / Lab
+                      </label>
+                      <input
+                        type="text"
+                        value={form.room_number}
+                        onChange={(e) => setForm((f) => ({ ...f, room_number: e.target.value }))}
+                        placeholder="CR-501 / Web-Lab-1"
+                        className="w-full px-3.5 py-2.5 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md hover:opacity-95 disabled:opacity-60"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{saving ? 'Saving...' : editingId ? 'Update Slot' : 'Create Slot'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
-
-export default AdminTimetable;

@@ -3,101 +3,45 @@
 @tailwind utilities;
 
 @layer base {
-  html {
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-    font-size: 14px;
-    color: #111827;
-    background-color: #F7F8FA;
-    -webkit-font-smoothing: antialiased;
-  }
-
   body {
-    background-color: #F7F8FA;
-    color: #111827;
-    font-size: 14px;
-    line-height: 1.5;
-    min-height: 100vh;
-  }
-
-  h1, h2, h3, h4 {
-    color: #111827;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-  }
-
-  a:focus-visible,
-  button:focus-visible,
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible,
-  [tabindex]:focus-visible {
-    outline: 2px solid #1F4E8C;
-    outline-offset: 2px;
+    @apply bg-gradient-to-br from-white via-pink-50 to-pink-100 text-slate-800 antialiased min-h-screen;
   }
 }
 
-/* Subtle institutional scrollbar */
+/* Custom scrollbar for clean UI */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F7F8FA;
+  background: #fdf2f8;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D1D5DB;
+  background: #f9a8d4;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #9CA3AF;
+  background: #f472b6;
 }
 
-/* Monochrome-friendly institutional Print Stylesheet */
+/* Print Stylesheet for Professional Printable Student Reports */
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 14mm;
-  }
-
-  html,
   body {
-    background: #FFFFFF !important;
-    color: #000000 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    background: white !important;
+    color: black !important;
   }
-
-  .no-print,
-  header,
-  aside,
-  .sidebar-container,
-  nav,
-  button:not(.print-include) {
+  .no-print, header, aside, .sidebar-container, nav, button:not(.print-include) {
     display: none !important;
   }
-
-  .printable-area,
-  .printable-area * {
-    color: #000000 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-
   .printable-area {
     width: 100% !important;
-    max-width: none !important;
     margin: 0 !important;
-    padding: 0 !important;
-    border: 1px solid #000000 !important;
+    padding: 10px !important;
+    box-shadow: none !important;
+    border: none !important;
   }
-
-  .printable-area table,
-  .printable-area th,
-  .printable-area td {
-    border-color: #000000 !important;
-  }
-
   .page-break {
     page-break-before: always;
   }
 }
+

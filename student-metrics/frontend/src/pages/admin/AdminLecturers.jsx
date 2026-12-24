@@ -1,21 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AdminService, StudentService, DEFAULT_VTU_SUBJECTS } from '../../services/api';
-import { Plus, Search, BookOpen, Layers } from 'lucide-react';
+import {
+  GraduationCap, CheckCircle2, XCircle, Plus, Search, BookOpen, Mail, Phone,
+  ShieldCheck, AlertCircle, Layers, Eye, X, Clock, CalendarDays
+} from 'lucide-react';
 import CustomSelect from '../../components/CustomSelect';
-import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
-import { Modal } from '../../components/ui/Modal';
-import { StatRow, StatBlock } from '../../components/ui/StatBlock';
-import { TableContainer, Table, Thead, Th, Tbody, Tr, Td } from '../../components/ui/Table';
-import { EmptyState, SkeletonTable } from '../../components/ui/EmptyState';
 
 export const AdminLecturers = () => {
   const [lecturers, setLecturers] = useState([]);
   const [subjects, setSubjects] = useState(DEFAULT_VTU_SUBJECTS);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState('employee_id');
-  const [sortDir, setSortDir] = useState('asc');
   const [showModal, setShowModal] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -27,7 +22,7 @@ export const AdminLecturers = () => {
     qualification: 'M.Tech, Ph.D',
     phone: '',
     subject_name: 'Software Engineering & Project Management',
-    section: 'A',
+    section: 'A'
   });
   const [message, setMessage] = useState(null);
 
@@ -87,7 +82,7 @@ export const AdminLecturers = () => {
         department: formData.department,
         qualification: formData.qualification,
         phone: formData.phone,
-        assignments: [{ subject_name: formData.subject_name, section: formData.section }],
+        assignments: [{ subject_name: formData.subject_name, section: formData.section }]
       });
       setShowModal(false);
       setMessage({ type: 'success', text: 'Lecturer registered and assigned successfully.' });
@@ -100,74 +95,69 @@ export const AdminLecturers = () => {
         qualification: 'M.Tech, Ph.D',
         phone: '',
         subject_name: subjects[0]?.name || 'Software Engineering & Project Management',
-        section: 'A',
+        section: 'A'
       });
     } catch (err) {
       setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to add lecturer.' });
     }
   };
 
-  const toggleSort = (col) => {
-    if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    else {
-      setSortBy(col);
-      setSortDir('asc');
-    }
-  };
-
-  const filteredLecturers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = lecturers.filter(
-      (l) =>
-        l.name.toLowerCase().includes(q) ||
-        l.employee_id.toLowerCase().includes(q) ||
-        l.email.toLowerCase().includes(q)
-    );
-    return [...list].sort((a, b) => {
-      const av = String(a[sortBy] || '').toLowerCase();
-      const bv = String(b[sortBy] || '').toLowerCase();
-      return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
-    });
-  }, [lecturers, search, sortBy, sortDir]);
+  const filteredLecturers = lecturers.filter(
+    (l) =>
+      l.name.toLowerCase().includes(search.toLowerCase()) ||
+      l.employee_id.toLowerCase().includes(search.toLowerCase()) ||
+      l.email.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <div className="space-y-5">
-      {/* Header & Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-ink">Lecturers</h2>
-          <p className="text-sub text-ink-secondary">
-            Manage faculty accounts, subject allocations, and account verification.
-          </p>
+    <div className="space-y-6">
+      <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
+            <GraduationCap className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Faculty Directory & Verification</h2>
+            <p className="text-sm text-slate-500">
+              Click any lecturer profile to inspect assigned subjects, sections, timetable & verification status
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, ID, email..."
-              className="w-full h-9 pl-8 pr-3 text-sm bg-white border border-line-strong rounded focus:border-brand"
+              placeholder="Search lecturer, ID, email..."
+              className="pl-9 pr-4 py-2 text-sm border border-pink-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-pink-400"
             />
           </div>
-          <Button onClick={() => setShowModal(true)}>
+          <button
+            type="button"
+            onClick={() => setShowModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md hover:opacity-95"
+          >
             <Plus className="w-4 h-4" />
-            <span>Add lecturer</span>
-          </Button>
+            <span>Add Lecturer</span>
+          </button>
         </div>
       </div>
 
       {message && (
         <div
-          className={`px-4 py-2.5 rounded border text-sub flex items-center justify-between ${
+          className={`p-3.5 rounded-xl border text-sm font-medium flex items-center justify-between ${
             message.type === 'success'
-              ? 'bg-status-success-bg border-status-success-border text-status-success'
-              : 'bg-status-danger-bg border-status-danger-border text-status-danger'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
           }`}
         >
-          <span>{message.text}</span>
+          <span className="flex items-center gap-2">
+            {message.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            {message.text}
+          </span>
           <button type="button" onClick={() => setMessage(null)} className="text-xs underline">
             Dismiss
           </button>
@@ -175,264 +165,349 @@ export const AdminLecturers = () => {
       )}
 
       {loading ? (
-        <SkeletonTable rows={6} cols={6} />
-      ) : filteredLecturers.length === 0 ? (
-        <EmptyState
-          message="No lecturers match your current search."
-          actionLabel={search ? 'Clear search' : 'Add lecturer'}
-          onAction={search ? () => setSearch('') : () => setShowModal(true)}
-        />
+        <div className="p-12 text-center bg-white rounded-2xl border border-pink-100">
+          <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin mx-auto" />
+        </div>
       ) : (
-        <TableContainer>
-          <Table>
-            <Thead>
-              <tr>
-                <Th sortable sorted={sortBy === 'employee_id' ? sortDir : null} onSort={() => toggleSort('employee_id')}>
-                  Emp ID
-                </Th>
-                <Th sortable sorted={sortBy === 'name' ? sortDir : null} onSort={() => toggleSort('name')}>
-                  Faculty member
-                </Th>
-                <Th>Department</Th>
-                <Th>Assigned subjects</Th>
-                <Th sortable sorted={sortBy === 'is_verified' ? sortDir : null} onSort={() => toggleSort('is_verified')}>
-                  Status
-                </Th>
-                <Th align="right">Actions</Th>
-              </tr>
-            </Thead>
-            <Tbody>
-              {filteredLecturers.map((lec) => (
-                <Tr key={lec.id} onClick={() => openLecturerProfile(lec.id)}>
-                  <Td className="font-mono text-xs text-ink-secondary">{lec.employee_id}</Td>
-                  <Td>
-                    <div className="font-medium text-ink">{lec.name}</div>
-                    <div className="text-xs text-ink-secondary">{lec.email}</div>
-                  </Td>
-                  <Td>
-                    <div className="text-sub text-ink">{lec.department}</div>
-                    <div className="text-xs text-ink-secondary">{lec.qualification}</div>
-                  </Td>
-                  <Td>
-                    <div className="flex flex-wrap gap-1">
-                      {(lec.assignments || []).slice(0, 3).map((a, idx) => (
-                        <Badge key={idx} tone="neutral">
-                          {a.subject_code || a.subject_name.slice(0, 12)} · Sec {a.section}
-                        </Badge>
-                      ))}
-                      {(lec.assignments || []).length > 3 && (
-                        <Badge tone="neutral">+{lec.assignments.length - 3}</Badge>
-                      )}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredLecturers.map((lec) => (
+            <div
+              key={lec.id}
+              onClick={() => openLecturerProfile(lec.id)}
+              className="bg-white rounded-2xl border border-pink-100 p-5 shadow-xs hover:shadow-md hover:border-pink-300 transition-all cursor-pointer flex flex-col justify-between gap-4"
+            >
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={lec.picture || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100'}
+                      alt={lec.name}
+                      className="w-12 h-12 rounded-full border-2 border-pink-200 object-cover"
+                    />
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">{lec.name}</h3>
+                      <p className="text-xs font-mono text-rose-600 font-bold">{lec.employee_id}</p>
                     </div>
-                  </Td>
-                  <Td>
-                    <Badge tone={lec.is_verified ? 'success' : 'warning'}>
-                      {lec.is_verified ? 'Verified' : 'Pending'}
-                    </Badge>
-                  </Td>
-                  <Td align="right">
-                    <div
-                      className="inline-flex items-center gap-1.5"
-                      onClick={(e) => e.stopPropagation()}
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                      lec.is_verified
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}
+                  >
+                    {lec.is_verified ? 'Verified' : 'Pending'}
+                  </span>
+                </div>
+
+                <div className="text-xs text-slate-500 space-y-1">
+                  <p className="flex items-center gap-1.5 truncate">
+                    <Mail className="w-3.5 h-3.5 text-pink-500 shrink-0" />
+                    {lec.email}
+                  </p>
+                  <p>{lec.qualification} • {lec.department}</p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {(lec.assignments || []).slice(0, 4).map((a, idx) => (
+                    <span
+                      key={idx}
+                      className="px-2 py-0.5 rounded-md bg-pink-50 text-rose-700 border border-pink-200 text-[10px] font-bold"
                     >
-                      <Button variant="secondary" size="sm" onClick={() => openLecturerProfile(lec.id)}>
-                        Details
-                      </Button>
-                      {lec.is_verified ? (
-                        <Button variant="ghost" size="sm" onClick={() => handleVerify(lec.id, 'reject')}>
-                          Revoke
-                        </Button>
-                      ) : (
-                        <Button variant="primary" size="sm" onClick={() => handleVerify(lec.id, 'approve')}>
-                          Verify
-                        </Button>
-                      )}
-                    </div>
-                  </Td>
-                </Tr>
-              ))}
-            </Tbody>
-          </Table>
-        </TableContainer>
-      )}
-
-      {/* Lecturer Profile Modal */}
-      <Modal
-        isOpen={Boolean(selectedProfile || profileLoading)}
-        onClose={() => setSelectedProfile(null)}
-        title={selectedProfile?.name || 'Lecturer profile'}
-        subtitle={selectedProfile ? `${selectedProfile.employee_id} · ${selectedProfile.email}` : undefined}
-        maxWidth="max-w-2xl"
-        footer={
-          selectedProfile && (
-            <>
-              <Button variant="secondary" onClick={() => setSelectedProfile(null)}>
-                Close
-              </Button>
-              {selectedProfile.is_verified ? (
-                <Button variant="danger" onClick={() => handleVerify(selectedProfile.id, 'reject')}>
-                  Revoke verification
-                </Button>
-              ) : (
-                <Button variant="primary" onClick={() => handleVerify(selectedProfile.id, 'approve')}>
-                  Approve account
-                </Button>
-              )}
-            </>
-          )
-        }
-      >
-        {profileLoading && !selectedProfile ? (
-          <div className="py-10 text-center text-sm text-ink-secondary">Loading lecturer details...</div>
-        ) : (
-          selectedProfile && (
-            <div className="space-y-5">
-              <div className="text-xs text-ink-secondary">
-                {selectedProfile.qualification} · {selectedProfile.department}
-              </div>
-
-              <StatRow className="lg:grid-cols-4">
-                <StatBlock label="Students" value={selectedProfile.stats?.assigned_students ?? 0} />
-                <StatBlock label="Tests created" value={selectedProfile.stats?.tests_created ?? 0} />
-                <StatBlock label="Proofs reviewed" value={selectedProfile.stats?.proofs_reviewed ?? 0} />
-                <StatBlock label="Materials" value={selectedProfile.stats?.materials_uploaded ?? 0} />
-              </StatRow>
-
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-                  Assigned subjects and sections
-                </h4>
-                <div className="border border-line rounded-lg divide-y divide-line">
-                  {(selectedProfile.assignments || []).map((a, idx) => (
-                    <div key={idx} className="px-3.5 py-2.5 flex items-center justify-between text-sm">
-                      <div>
-                        <span className="font-mono text-xs font-semibold text-brand mr-2">{a.subject_code}</span>
-                        <span className="font-medium text-ink">{a.subject_name}</span>
-                      </div>
-                      <Badge tone="neutral">Section {a.section}</Badge>
-                    </div>
+                      {a.subject_code || a.subject_name.slice(0, 12)} (Sec {a.section})
+                    </span>
                   ))}
                 </div>
               </div>
 
-              {selectedProfile.timetable?.length > 0 && (
+              <div
+                className="pt-3 border-t border-pink-50 flex items-center gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => openLecturerProfile(lec.id)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-rose-700 border border-pink-200 text-xs font-bold"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>View Details</span>
+                </button>
+                {lec.is_verified ? (
+                  <button
+                    type="button"
+                    onClick={() => handleVerify(lec.id, 'reject')}
+                    className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
+                  >
+                    Revoke
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleVerify(lec.id, 'approve')}
+                    className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                  >
+                    Verify
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* One-Click Lecturer Profile & Assigned Details Drawer/Modal */}
+      {(selectedProfile || profileLoading) && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setSelectedProfile(null)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {profileLoading && !selectedProfile ? (
+              <div className="py-16 flex justify-center">
+                <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin" />
+              </div>
+            ) : selectedProfile && (
+              <>
+                <div className="flex items-start justify-between gap-4 border-b border-pink-100 pb-4">
+                  <div className="flex items-center gap-4">
+                    <img
+                      src={selectedProfile.picture || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150'}
+                      alt={selectedProfile.name}
+                      className="w-16 h-16 rounded-2xl border-2 border-pink-300 object-cover"
+                    />
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-lg font-bold text-slate-900">{selectedProfile.name}</h3>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-rose-700 border border-pink-200">
+                          {selectedProfile.employee_id}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">{selectedProfile.email}</p>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        {selectedProfile.qualification} • {selectedProfile.department}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedProfile(null)}
+                    className="p-2 rounded-xl hover:bg-pink-50 text-slate-400 hover:text-rose-600"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Activity KPIs */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 rounded-2xl bg-pink-50/50 border border-pink-100 text-center">
+                    <p className="text-[10px] font-bold uppercase text-slate-400">Assigned Students</p>
+                    <p className="text-xl font-extrabold text-slate-800">{selectedProfile.stats?.assigned_students}</p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-pink-50/50 border border-pink-100 text-center">
+                    <p className="text-[10px] font-bold uppercase text-slate-400">Tests Created</p>
+                    <p className="text-xl font-extrabold text-rose-600">{selectedProfile.stats?.tests_created}</p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-pink-50/50 border border-pink-100 text-center">
+                    <p className="text-[10px] font-bold uppercase text-slate-400">Proofs Reviewed</p>
+                    <p className="text-xl font-extrabold text-emerald-600">{selectedProfile.stats?.proofs_reviewed}</p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-pink-50/50 border border-pink-100 text-center">
+                    <p className="text-[10px] font-bold uppercase text-slate-400">Materials</p>
+                    <p className="text-xl font-extrabold text-slate-800">{selectedProfile.stats?.materials_uploaded}</p>
+                  </div>
+                </div>
+
+                {/* Assigned Subjects & Sections */}
                 <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-2">
-                    Teaching schedule
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Assigned Subjects & Sections
                   </h4>
-                  <div className="border border-line rounded-lg divide-y divide-line max-h-48 overflow-y-auto">
-                    {selectedProfile.timetable.map((tt) => (
-                      <div key={tt.id} className="px-3.5 py-2 flex items-center justify-between text-xs">
-                        <span className="font-medium text-ink">
-                          {tt.day_of_week} · {tt.start_time}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {(selectedProfile.assignments || []).map((a, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-pink-50/40 border border-pink-100 flex items-center justify-between"
+                      >
+                        <div>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-pink-500 text-white">
+                            {a.subject_code}
+                          </span>
+                          <p className="text-xs font-bold text-slate-800 mt-1">{a.subject_name}</p>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-lg bg-white border border-pink-200 text-xs font-bold text-rose-700">
+                          Sec {a.section}
                         </span>
-                        <span className="text-brand font-medium">
-                          {tt.subject_code} (Sec {tt.section})
-                        </span>
-                        <span className="text-ink-secondary">{tt.room_number}</span>
                       </div>
                     ))}
                   </div>
                 </div>
-              )}
-            </div>
-          )
-        )}
-      </Modal>
+
+                {/* Assigned Timetable */}
+                {selectedProfile.timetable?.length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                      Teaching Schedule
+                    </h4>
+                    <div className="max-h-48 overflow-y-auto space-y-1.5">
+                      {selectedProfile.timetable.map((tt) => (
+                        <div
+                          key={tt.id}
+                          className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs"
+                        >
+                          <span className="font-bold text-slate-700">
+                            {tt.day_of_week} • {tt.start_time}
+                          </span>
+                          <span className="text-rose-700 font-semibold">
+                            {tt.subject_code} (Sec {tt.section})
+                          </span>
+                          <span className="text-slate-500">{tt.room_number}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-pink-100">
+                  {selectedProfile.is_verified ? (
+                    <button
+                      type="button"
+                      onClick={() => handleVerify(selectedProfile.id, 'reject')}
+                      className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
+                    >
+                      Revoke Verification
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleVerify(selectedProfile.id, 'approve')}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                    >
+                      Approve Lecturer Account
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Add Lecturer Modal */}
-      <Modal
-        isOpen={showModal}
-        onClose={() => setShowModal(false)}
-        title="Register lecturer"
-        subtitle="Create an individual faculty login and initial subject allocation"
-        maxWidth="max-w-lg"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setShowModal(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="create-lecturer-form">
-              Register lecturer
-            </Button>
-          </>
-        }
-      >
-        <form id="create-lecturer-form" onSubmit={handleCreate} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="block text-sub font-medium text-ink">Full name *</label>
-              <input
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand"
-              />
+      {showModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowModal(false)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-pink-100 pb-3">
+              <h3 className="text-lg font-bold text-slate-900">Register Faculty Lecturer</h3>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="p-1.5 rounded-xl hover:bg-pink-50 text-slate-400 hover:text-rose-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <div className="space-y-1">
-              <label className="block text-sub font-medium text-ink">Employee ID *</label>
-              <input
-                type="text"
-                required
-                value={formData.employee_id}
-                onChange={(e) => setFormData({ ...formData, employee_id: e.target.value })}
-                placeholder="LEC007"
-                className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand font-mono"
-              />
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="block text-sub font-medium text-ink">Official email *</label>
-              <input
-                type="email"
-                required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="block text-sub font-medium text-ink">Phone</label>
-              <input
-                type="text"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="w-full h-9 px-3 text-sm bg-white border border-line-strong rounded focus:border-brand"
-              />
-            </div>
-          </div>
+            <form onSubmit={handleCreate} className="space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-pink-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Employee ID</label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.employee_id}
+                    onChange={(e) => setFormData({ ...formData, employee_id: e.target.value })}
+                    placeholder="LEC007"
+                    className="w-full px-3 py-2 text-sm border border-pink-200 rounded-xl"
+                  />
+                </div>
+              </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <CustomSelect
-              label="Primary subject"
-              value={formData.subject_name}
-              onChange={(val) => setFormData({ ...formData, subject_name: val })}
-              icon={BookOpen}
-              options={subjects.map((s) => ({
-                value: s.name,
-                label: s.name,
-                badge: s.code,
-              }))}
-            />
-            <CustomSelect
-              label="Assigned section"
-              value={formData.section}
-              onChange={(val) => setFormData({ ...formData, section: val })}
-              icon={Layers}
-              options={[
-                { value: 'A', label: 'Section A' },
-                { value: 'B', label: 'Section B' },
-                { value: 'C', label: 'Section C' },
-              ]}
-            />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Official Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-pink-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Phone</label>
+                  <input
+                    type="text"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-pink-200 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <CustomSelect
+                  label="Primary Subject Assignment"
+                  value={formData.subject_name}
+                  onChange={(val) => setFormData({ ...formData, subject_name: val })}
+                  icon={BookOpen}
+                  options={subjects.map((s) => ({
+                    value: s.name,
+                    label: s.name,
+                    badge: s.code,
+                  }))}
+                />
+                <CustomSelect
+                  label="Assigned Section"
+                  value={formData.section}
+                  onChange={(val) => setFormData({ ...formData, section: val })}
+                  icon={Layers}
+                  options={[
+                    { value: 'A', label: 'Section A' },
+                    { value: 'B', label: 'Section B' },
+                    { value: 'C', label: 'Section C' },
+                  ]}
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md"
+                >
+                  Register Lecturer
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
-      </Modal>
+        </div>
+      )}
     </div>
   );
 };
-
-export default AdminLecturers;

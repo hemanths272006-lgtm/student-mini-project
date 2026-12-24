@@ -1,52 +1,53 @@
 import React from 'react';
-import { Trash2, X } from 'lucide-react';
+import { Trash2, AlertTriangle, X } from 'lucide-react';
 
 export default function DeleteConfirmModal({ isOpen, onClose, onConfirm, student, loading }) {
   if (!isOpen || !student) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-      <div className="bg-white rounded-lg shadow-popover border border-line w-full max-w-md overflow-hidden">
-        <div className="h-14 px-5 border-b border-line flex items-center justify-between">
-          <h3 className="text-base font-semibold text-ink">Delete student record</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="p-1.5 rounded text-ink-secondary hover:text-ink hover:bg-surface-muted transition-colors duration-150"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <button
+              onClick={onClose}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
-        <div className="p-5">
-          <p className="text-sm text-ink-secondary leading-relaxed">
-            Delete <span className="font-semibold text-ink">{student.name}</span> (USN:{' '}
-            <span className="font-mono text-ink font-medium">{student.usn}</span>)? All assessment marks
-            and performance history for this student will be permanently removed.
+          <h3 className="text-lg font-bold text-slate-900">Delete Student Record?</h3>
+          <p className="text-sm text-slate-500 mt-2 leading-relaxed">
+            Are you sure you want to delete <span className="font-semibold text-slate-900">{student.name}</span> (USN: <span className="font-mono text-slate-900 font-semibold">{student.usn}</span>)?
+            All associated assessment marks and performance history will be permanently removed.
           </p>
-        </div>
 
-        <div className="px-5 py-3 bg-surface-muted border-t border-line flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={loading}
-            className="h-9 px-3.5 text-sub font-medium text-ink bg-white border border-line-strong rounded hover:bg-surface-muted transition-colors duration-150"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={loading}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-sub font-medium text-white bg-status-danger hover:bg-[#991B1B] rounded transition-colors duration-150 disabled:opacity-50"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>{loading ? 'Deleting...' : 'Delete'}</span>
-          </button>
+          <div className="mt-6 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm shadow-rose-600/20 transition-all disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>{loading ? 'Deleting...' : 'Confirm Delete'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
+

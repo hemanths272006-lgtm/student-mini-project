@@ -1,9 +1,18 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Eye, EyeOff, AlertCircle } from 'lucide-react';
-import { LogoWordmark } from '../components/ui/LogoWordmark';
-import { Button } from '../components/ui/Button';
+import {
+  GraduationCap,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  AlertCircle,
+  BookOpen,
+  ShieldCheck,
+  Download
+} from 'lucide-react';
 
 const APK_DOWNLOAD_URL =
   'https://github.com/hemanths272006-lgtm/student-mini-project/releases/latest/download/StudentMetrics.apk';
@@ -59,8 +68,8 @@ export const LoginPage = () => {
       const user = await loginWithGoogle({
         email: email || 'student.google@studentmetrics.edu',
         name: 'Google Student Account',
-        picture: '',
-        role: 'student',
+        picture: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+        role: 'student'
       });
       redirectByRole(user.role);
     } catch (err) {
@@ -88,72 +97,94 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-app text-ink grid lg:grid-cols-12">
-      {/* Left Form Column */}
-      <div className="lg:col-span-7 bg-white border-r border-line flex flex-col justify-between p-6 sm:p-10 lg:px-16">
-        <header className="flex items-center justify-between">
-          <Link to="/welcome">
-            <LogoWordmark subtitle="Academic Portal" size={24} />
-          </Link>
-          <Link to="/welcome" className="text-xs font-medium text-ink-secondary hover:text-ink">
-            ← Home
-          </Link>
-        </header>
+    <div className="min-h-screen bg-gradient-to-br from-white via-pink-50/90 to-rose-100/90 text-slate-900 flex flex-col justify-center items-center px-4 py-8 relative overflow-hidden">
+      {/* Ambient Radial Pink Glows */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[650px] h-[350px] bg-gradient-to-b from-pink-300/30 via-rose-200/20 to-transparent blur-3xl pointer-events-none -z-10" />
+      <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-pink-300/25 rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-rose-300/25 rounded-full blur-3xl pointer-events-none -z-10" />
 
-        <main className="w-full max-w-md mx-auto py-8 space-y-6">
-          <div>
-            <h1 className="text-2xl font-semibold text-ink">Sign in</h1>
-            <p className="text-sm text-ink-secondary mt-1">
-              Enter your institutional credentials to access your dashboard.
-            </p>
+      {/* Main Container */}
+      <div className="w-full max-w-md">
+
+        {/* Brand Header */}
+        <div className="text-center mb-8">
+          <Link to="/welcome" className="inline-flex items-center gap-2.5 mb-3 group">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 via-rose-500 to-pink-400 flex items-center justify-center shadow-lg shadow-pink-500/25 border border-pink-300/50 group-hover:scale-105 transition-transform">
+              <GraduationCap className="w-7 h-7 text-white" />
+            </div>
+          </Link>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Student Performance Analytics</h1>
+          <p className="text-xs text-slate-500 mt-1">Autonomous College Academic Management</p>
+        </div>
+
+        {/* White & Pink Glassmorphic Login Card */}
+        <div className="bg-white/90 border border-pink-100 backdrop-blur-2xl rounded-3xl p-7 sm:p-9 shadow-2xl shadow-pink-500/15 relative">
+
+          <div className="mb-6">
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Welcome Back</h2>
+            <p className="text-xs text-slate-500 mt-1">Enter your credentials to access your dashboard</p>
           </div>
 
+          {/* Error Banner */}
           {error && (
-            <div className="p-3 rounded bg-status-danger-bg border border-status-danger-border flex items-start gap-2.5 text-status-danger text-xs">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="font-medium leading-relaxed">{error}</div>
+            <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-700 text-xs animate-shake">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+              <div className="flex-1 font-medium leading-relaxed">{error}</div>
             </div>
           )}
 
+          {/* Form */}
           <form onSubmit={handleRealLogin} className="space-y-4">
-            <div className="space-y-1">
-              <label htmlFor="login-email" className="block text-sub font-medium text-ink">
-                Email address
+
+            {/* Email Field */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5 uppercase tracking-wider">
+                Email Address
               </label>
-              <input
-                id="login-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@studentmetrics.edu"
-                required
-                className="w-full h-9 px-3 bg-white border border-line-strong text-ink placeholder:text-ink-muted rounded text-sm focus:border-brand transition-colors duration-150"
-              />
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-rose-400">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your email address"
+                  required
+                  className="w-full pl-10 pr-4 py-3 bg-white border border-pink-200 text-slate-900 placeholder-slate-400 rounded-2xl text-sm focus:outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-500/20 transition-all"
+                />
+              </div>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <label htmlFor="login-password" className="block text-sub font-medium text-ink">
+            {/* Password Field */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                   Password
                 </label>
-                <Link to="/forgot-password" className="text-xs text-brand hover:underline font-medium">
-                  Forgot password?
+                <Link
+                  to="/forgot-password"
+                  className="text-xs text-rose-600 hover:text-rose-500 font-medium transition-colors"
+                >
+                  Forgot Password?
                 </Link>
               </div>
               <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-rose-400">
+                  <Lock className="w-4 h-4" />
+                </div>
                 <input
-                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password"
+                  placeholder="••••••••"
                   required
-                  className="w-full h-9 px-3 pr-10 bg-white border border-line-strong text-ink placeholder:text-ink-muted rounded text-sm focus:border-brand transition-colors duration-150"
+                  className="w-full pl-10 pr-11 py-3 bg-white border border-pink-200 text-slate-900 placeholder-slate-400 rounded-2xl text-sm focus:outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-500/20 transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 px-2.5 flex items-center text-ink-secondary hover:text-ink"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-rose-600 focus:outline-none transition-colors"
                   aria-label="Toggle password visibility"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -161,39 +192,56 @@ export const LoginPage = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
+            {/* Remember Me Checkbox */}
+            <div className="flex items-center pt-1">
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded border-line-strong text-brand accent-brand cursor-pointer"
+                  className="w-4 h-4 rounded bg-white border-pink-300 text-pink-600 focus:ring-pink-500/30 focus:ring-offset-0 cursor-pointer accent-pink-600"
                 />
-                <span className="text-xs text-ink-secondary">Remember me for 30 days</span>
+                <span className="text-xs text-slate-600">Remember me for 30 days</span>
               </label>
             </div>
 
-            <Button type="submit" disabled={isLoading} className="w-full">
-              {isLoading ? 'Signing in...' : 'Sign in'}
-            </Button>
+            {/* Primary Sign In Button */}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-pink-600 hover:from-pink-600 hover:to-rose-600 text-white font-semibold text-sm shadow-xl shadow-pink-500/30 hover:shadow-pink-500/45 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed mt-2"
+            >
+              {isLoading ? (
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <span>Sign In</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
           </form>
 
-          <div className="relative">
+          {/* Social Divider */}
+          <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-line" />
+              <div className="w-full border-t border-pink-100" />
             </div>
-            <div className="relative flex justify-center text-xs">
-              <span className="bg-white px-2.5 text-ink-secondary">Or</span>
+            <div className="relative flex justify-center text-[11px] uppercase">
+              <span className="bg-white px-3 text-slate-400 font-semibold tracking-wider">
+                Or Continue With
+              </span>
             </div>
           </div>
 
-          <Button
-            variant="secondary"
+          {/* Google Sign In Button */}
+          <button
+            type="button"
             onClick={handleGoogleLogin}
             disabled={isLoading || Boolean(quickRoleLoading)}
-            className="w-full gap-2"
+            className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-pink-50/70 border border-pink-200 hover:border-pink-300 text-slate-700 hover:text-rose-700 font-medium text-xs flex items-center justify-center gap-3 transition-all shadow-xs"
           >
-            <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+            <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
                 fill="#4285F4"
                 d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.15z"
@@ -212,99 +260,101 @@ export const LoginPage = () => {
               />
             </svg>
             <span>Continue with Google</span>
-          </Button>
+          </button>
 
-          {/* Compact Demo Access Outlined Links */}
-          <div className="pt-4 border-t border-line">
-            <p className="text-xs font-medium text-ink-secondary mb-2.5">Quick demo access</p>
-            <div className="grid grid-cols-3 gap-2">
+          {/* 1-Click Direct Portal Access */}
+          <div className="mt-6 pt-5 border-t border-pink-100">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center mb-3">
+              1-Click Direct Portal Access
+            </p>
+            <div className="grid grid-cols-3 gap-2.5">
               {[
-                { role: 'student', label: 'Student' },
-                { role: 'lecturer', label: 'Lecturer' },
-                { role: 'admin', label: 'Admin' },
-              ].map((portal) => (
-                <button
-                  key={portal.role}
-                  type="button"
-                  onClick={() => handleDirectPortalAccess(portal.role)}
-                  disabled={isLoading || Boolean(quickRoleLoading)}
-                  className="h-8 px-2.5 rounded border border-line-strong bg-white hover:bg-surface-muted text-xs font-medium text-ink transition-colors duration-150 disabled:opacity-50"
-                >
-                  {quickRoleLoading === portal.role ? 'Opening...' : portal.label}
-                </button>
-              ))}
+                {
+                  role: 'student',
+                  label: 'Student',
+                  sub: 'Learner',
+                  icon: GraduationCap,
+                  gradient: 'from-pink-500 to-rose-500',
+                },
+                {
+                  role: 'lecturer',
+                  label: 'Teacher',
+                  sub: 'Faculty',
+                  icon: BookOpen,
+                  gradient: 'from-rose-500 to-pink-600',
+                },
+                {
+                  role: 'admin',
+                  label: 'Admin',
+                  sub: 'Control',
+                  icon: ShieldCheck,
+                  gradient: 'from-pink-600 to-rose-600',
+                },
+              ].map((portal) => {
+                const Icon = portal.icon;
+                const busy = quickRoleLoading === portal.role;
+                return (
+                  <button
+                    key={portal.role}
+                    type="button"
+                    onClick={() => handleDirectPortalAccess(portal.role)}
+                    disabled={isLoading || Boolean(quickRoleLoading)}
+                    className="group flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-gradient-to-b from-white to-pink-50/70 hover:from-pink-50 hover:to-rose-50 border border-pink-200/80 hover:border-pink-400 shadow-xs hover:shadow-md hover:shadow-pink-500/10 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl bg-gradient-to-tr ${portal.gradient} flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform`}
+                    >
+                      {busy ? (
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <Icon className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="text-center leading-tight">
+                      <div className="text-xs font-bold text-slate-800 group-hover:text-rose-700">
+                        {portal.label}
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-medium">{portal.sub}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <p className="text-xs text-ink-secondary text-center">
-            Need an account?{' '}
-            <Link to="/register" className="font-medium text-brand hover:underline">
-              Create an account
+        </div>
+
+        {/* Bottom Registration & Welcome Links */}
+        <div className="text-center mt-6 space-y-2">
+          <p className="text-xs text-slate-600">
+            Don't have an account?{' '}
+            <Link to="/register" className="font-semibold text-rose-600 hover:text-rose-500 transition-colors">
+              Create an Account
+            </Link>
+          </p>
+          <p className="text-xs text-slate-500 flex items-center justify-center gap-3 flex-wrap">
+            <Link to="/welcome" className="hover:text-rose-600 transition-colors">
+              ← Return to Welcome Page
             </Link>
             {!window.Capacitor?.isNativePlatform?.() && (
               <>
-                {' · '}
+                <span className="text-pink-300">•</span>
                 <a
                   href={APK_DOWNLOAD_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-brand hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-pink-600 hover:text-rose-600 transition-colors"
                 >
-                  Android APK
+                  <Download className="w-3.5 h-3.5" />
+                  Download Android APK
                 </a>
               </>
             )}
           </p>
-        </main>
-
-        <footer className="text-xs text-ink-secondary">
-          Maharaja Institute of Technology Thandavapura ·{' '}
-          <Link to="/privacy-policy" className="hover:text-ink underline">
-            Privacy Policy
-          </Link>
-        </footer>
-      </div>
-
-      {/* Right Summary Panel */}
-      <div className="lg:col-span-5 bg-app hidden lg:flex flex-col justify-center p-12 xl:p-16">
-        <div className="max-w-md space-y-6">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-brand">
-              VTU V Semester B.E. CSE
-            </p>
-            <h2 className="text-xl font-semibold text-ink mt-1">
-              Academic records and learning analysis in one system
-            </h2>
-            <p className="text-sm text-ink-secondary mt-2 leading-relaxed">
-              Role-isolated access ensures students only view their own attendance, marks, and
-              study resources while faculty and administrators manage assigned classes.
-            </p>
-          </div>
-
-          <div className="bg-white border border-line rounded-lg divide-y divide-line">
-            <div className="p-4">
-              <div className="text-sub font-semibold text-ink">Admin portal</div>
-              <p className="text-xs text-ink-secondary mt-0.5">
-                Student roster management, lecturer verification, sections, master timetable, and reports.
-              </p>
-            </div>
-            <div className="p-4">
-              <div className="text-sub font-semibold text-ink">Lecturer portal</div>
-              <p className="text-xs text-ink-secondary mt-0.5">
-                Subject attendance, marks entry, MCQ test publishing, material uploads, and proof approval.
-              </p>
-            </div>
-            <div className="p-4">
-              <div className="text-sub font-semibold text-ink">Student portal</div>
-              <p className="text-xs text-ink-secondary mt-0.5">
-                Personal attendance alerts, Mon–Sat schedule, subject tests, BCS501 PDFs, and report card.
-              </p>
-            </div>
-          </div>
         </div>
+
       </div>
     </div>
   );
 };
-
 export default LoginPage;
