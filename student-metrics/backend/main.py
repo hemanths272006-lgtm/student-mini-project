@@ -161,7 +161,7 @@ def init_db_and_seed():
             and row[12] >= 1 and row[13] >= 10 and row[14] == 0 and row[15] >= 1
             and row[16] >= 1 and row[17] >= 1 and row[18] >= 1
             and row[19] >= 1 and row[20] >= 1 and row[21] >= 1 and row[22] >= 1
-            and row[23] >= 1 and row[24] >= 30
+            and row[23] >= 1 and row[24] >= 130
         ):
             print(f"Database already initialized ({row[2]} students, {row[1]} subjects, {row[4]} marks, {row[11]} attendance). Fast startup complete.")
             return

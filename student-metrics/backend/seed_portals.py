@@ -1603,10 +1603,10 @@ def ensure_vtu_upgrade_data(db: Session):
         "Fast Learner": "1. Intermediate COCOMO E = 3.6 * (42)^1.20 * EAF yields ~319 person-months.\n2. Event-driven microservices reduce inter-service coupling and isolate fault blast radius compared to a shared-DB monolith.",
     }
     target_counts = {
-        "Slow Learner": 8,
-        "Average Learner": 12,
-        "Fast Learner": 10,
-        "All": 8,
+        "Slow Learner": 20,
+        "Average Learner": 62,
+        "Fast Learner": 50,
+        "All": 45,
     }
     subs_seeded = 0
     subs_cleaned = 0
