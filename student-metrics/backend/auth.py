@@ -124,8 +124,8 @@ def get_current_user(
     return user
 
 def is_demo_login_enabled() -> bool:
-    """Demo login endpoint & buttons remain disabled unless ENABLE_DEMO_LOGIN env flag is truthy."""
-    return os.getenv("ENABLE_DEMO_LOGIN", "false").strip().lower() in ("1", "true", "yes", "on")
+    """Demo login endpoint & buttons remain enabled unless ENABLE_DEMO_LOGIN is explicitly set to false."""
+    return os.getenv("ENABLE_DEMO_LOGIN", "true").strip().lower() in ("1", "true", "yes", "on")
 
 
 def require_roles(allowed_roles: List[str]):

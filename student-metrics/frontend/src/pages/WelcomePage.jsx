@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { AuthService } from '../services/api';
 import {
   GraduationCap,
   TrendingUp,
@@ -9,7 +10,8 @@ import {
   BarChart3,
   FileCheck2,
   BookOpen,
-  Download
+  Download,
+  ShieldCheck
 } from 'lucide-react';
 
 const APK_DOWNLOAD_URL =
@@ -17,7 +19,40 @@ const APK_DOWNLOAD_URL =
 
 export const WelcomePage = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, loginWithDemo } = useAuth();
+  const [demoEnabled, setDemoEnabled] = useState(true);
+  const [quickRoleLoading, setQuickRoleLoading] = useState(null);
+  const [quickError, setQuickError] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    AuthService.getDemoStatus()
+      .then((res) => {
+        if (active && res && typeof res.enabled === 'boolean') {
+          setDemoEnabled(res.enabled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleQuickAccess = async (portalRole) => {
+    setQuickRoleLoading(portalRole);
+    setQuickError(null);
+    try {
+      const targetUser = await loginWithDemo(portalRole);
+      if (targetUser.role === 'admin') navigate('/admin', { replace: true });
+      else if (targetUser.role === 'lecturer') navigate('/lecturer', { replace: true });
+      else navigate('/student', { replace: true });
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      setQuickError(detail || `Unable to open ${portalRole} portal right now.`);
+    } finally {
+      setQuickRoleLoading(null);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-white via-pink-50/90 to-rose-100/90 text-slate-900 selection:bg-pink-500 selection:text-white relative overflow-hidden flex flex-col justify-between">
@@ -169,6 +204,48 @@ export const WelcomePage = () => {
                   </div>
                 </div>
               </div>
+
+              {demoEnabled && !isAuthenticated && (
+                <div className="mt-5 pt-4 border-t border-pink-100">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                    1-Click Direct Portal Access
+                  </p>
+                  {quickError && (
+                    <p className="text-xs text-rose-600 font-medium mb-2">{quickError}</p>
+                  )}
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { role: 'student', label: 'Student', sub: 'Learner', icon: GraduationCap, gradient: 'from-pink-500 to-rose-500' },
+                      { role: 'lecturer', label: 'Lecturer', sub: 'Faculty', icon: BookOpen, gradient: 'from-rose-500 to-pink-600' },
+                      { role: 'admin', label: 'Admin', sub: 'Control', icon: ShieldCheck, gradient: 'from-pink-600 to-rose-600' },
+                    ].map((portal) => {
+                      const Icon = portal.icon;
+                      const busy = quickRoleLoading === portal.role;
+                      return (
+                        <button
+                          key={portal.role}
+                          type="button"
+                          onClick={() => handleQuickAccess(portal.role)}
+                          disabled={Boolean(quickRoleLoading)}
+                          className="group flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-2xl bg-gradient-to-b from-white to-pink-50/70 hover:from-pink-50 hover:to-rose-50 border border-pink-200/80 hover:border-pink-400 shadow-xs hover:shadow-md hover:shadow-pink-500/10 transition-all disabled:opacity-60"
+                        >
+                          <div className={`w-8 h-8 rounded-xl bg-gradient-to-tr ${portal.gradient} flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform`}>
+                            {busy ? (
+                              <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                            ) : (
+                              <Icon className="w-3.5 h-3.5" />
+                            )}
+                          </div>
+                          <div className="text-center leading-tight">
+                            <div className="text-xs font-bold text-slate-800 group-hover:text-rose-700">{portal.label}</div>
+                            <div className="text-[10px] text-slate-400 font-medium">{portal.sub}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

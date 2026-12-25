@@ -13,6 +13,8 @@ services:
         value: postgresql://postgres.izwuexcevtmxzfcjcfvn:shettydeepz%402327@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres
       - key: SUPABASE_URL
         value: https://izwuexcevtmxzfcjcfvn.supabase.co
+      - key: ENABLE_DEMO_LOGIN
+        value: "true"
 
   # React Vite Frontend
   - type: web

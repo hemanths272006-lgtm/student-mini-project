@@ -29,17 +29,19 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [quickRoleLoading, setQuickRoleLoading] = useState(null);
-  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let active = true;
     AuthService.getDemoStatus()
       .then((res) => {
-        if (active) setDemoEnabled(Boolean(res?.enabled));
+        if (active && res && typeof res.enabled === 'boolean') {
+          setDemoEnabled(res.enabled);
+        }
       })
       .catch(() => {
-        if (active) setDemoEnabled(false);
+        // Keep visible while backend wakes; server still enforces ENABLE_DEMO_LOGIN
       });
     return () => {
       active = false;
