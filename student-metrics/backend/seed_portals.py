@@ -1587,37 +1587,84 @@ def ensure_vtu_upgrade_data(db: Session):
             db.flush()
             created_assignments.append(a_row)
             existing_assign_cats.add((sub_obj.id, cat))
-    # Ensure sample submissions exist for Slow, Average, and Fast Learner assignments
-    from analysis import get_student_category_for_subject
-    all_sec_students = db.query(Student).filter(Student.section.in_(["A", "B", "C"])).order_by(Student.id).all()
-    target_assigns = created_assignments or db.query(CategoryAssignment).all()
+    # Ensure realistic submitted & not-submitted counts across Slow, Average, and Fast Learner assignments
+    from analysis import classify_subject_learner
+    all_sec_students = db.query(Student).filter(Student.section.in_(["A", "B", "C"])).order_by(Student.section, Student.id).all()
+    all_assigns = db.query(CategoryAssignment).all()
+
+    # Batch-load marks once to classify students per subject cleanly
+    marks_by_sub_stu = {}
+    for m_stu_id, m_sub_id, m_score in db.query(Mark.student_id, Mark.subject_id, Mark.score).all():
+        marks_by_sub_stu.setdefault(m_sub_id, {}).setdefault(m_stu_id, []).append(float(m_score))
+
     sample_texts = {
         "Slow Learner": "1. Waterfall phases: Requirements -> Design -> Implementation -> Testing -> Maintenance.\n2. Functional specifies user actions; Non-functional specifies latency, security, and availability.",
         "Average Learner": "1. Actors: Student, Lecturer, System. Primary Use Cases: Attempt Quiz, Auto-Grade, Publish Test.\n2. Retrospectives identify bottlenecks each sprint and adjust velocity sustainably.",
         "Fast Learner": "1. Intermediate COCOMO E = 3.6 * (42)^1.20 * EAF yields ~319 person-months.\n2. Event-driven microservices reduce inter-service coupling and isolate fault blast radius compared to a shared-DB monolith.",
     }
+    target_counts = {
+        "Slow Learner": 8,
+        "Average Learner": 12,
+        "Fast Learner": 10,
+        "All": 8,
+    }
     subs_seeded = 0
-    for a_row in target_assigns:
-        if db.query(AssignmentSubmission).filter(AssignmentSubmission.assignment_id == a_row.id).count() >= 1:
+    subs_cleaned = 0
+
+    for a_row in all_assigns:
+        sub_scores_map = marks_by_sub_stu.get(a_row.subject_id, {})
+        existing_subs = db.query(AssignmentSubmission).filter(AssignmentSubmission.assignment_id == a_row.id).all()
+        # Remove any mismatched legacy seed submission placed under the wrong category
+        existing_sids = set()
+        for ex_sub in existing_subs:
+            stu_cat = classify_subject_learner(sub_scores_map.get(ex_sub.student_id, []))
+            if (
+                a_row.learner_category != "All"
+                and stu_cat != a_row.learner_category
+                and (ex_sub.submission_text or "").startswith("1. Waterfall phases:")
+            ):
+                db.delete(ex_sub)
+                subs_cleaned += 1
+            else:
+                existing_sids.add(ex_sub.student_id)
+
+        desired_total = target_counts.get(a_row.learner_category, 8)
+        need = max(0, desired_total - len(existing_sids))
+        if need == 0:
             continue
-        chosen_stu = None
+
+        # Spread sample submissions across Sections A, B, and C
+        eligible = []
         for stu in all_sec_students:
+            if stu.id in existing_sids:
+                continue
             if a_row.section != "All" and stu.section != a_row.section:
                 continue
-            cat = get_student_category_for_subject(stu.id, a_row.subject_id, db)
+            cat = classify_subject_learner(sub_scores_map.get(stu.id, []))
             if a_row.learner_category == "All" or cat == a_row.learner_category:
-                chosen_stu = stu
-                break
-        if chosen_stu:
+                eligible.append(stu)
+
+        graded_quota = desired_total // 2
+        already_graded = sum(1 for s in existing_subs if s.status == "Graded")
+        for idx, stu in enumerate(eligible[:need]):
+            make_graded = (already_graded + idx) < graded_quota
+            max_m = float(a_row.max_marks or 20.0)
+            score_ratio = 0.72 + ((idx % 4) * 0.06)
+            given_marks = round(min(max_m, max_m * score_ratio), 1) if make_graded else None
             db.add(AssignmentSubmission(
                 assignment_id=a_row.id,
-                student_id=chosen_stu.id,
+                student_id=stu.id,
                 submission_text=sample_texts.get(a_row.learner_category, "Completed assignment solutions submitted for faculty review."),
-                status="Submitted",
-                submitted_at=datetime.utcnow() - timedelta(hours=3)
+                status="Graded" if make_graded else "Submitted",
+                marks=given_marks,
+                remarks="Good effort — concepts explained clearly." if make_graded else None,
+                graded_by=a_row.lecturer_id if make_graded else None,
+                graded_at=datetime.utcnow() - timedelta(hours=2) if make_graded else None,
+                submitted_at=datetime.utcnow() - timedelta(hours=3 + idx)
             ))
             subs_seeded += 1
-    if created_assignments or subs_seeded > 0:
+
+    if created_assignments or subs_seeded > 0 or subs_cleaned > 0:
         db.commit()
-        print(f"Seeded {len(created_assignments)} CategoryAssignments and {subs_seeded} matching sample submissions.")
+        print(f"Seeded {len(created_assignments)} CategoryAssignments, added {subs_seeded} submissions (cleaned {subs_cleaned} mismatched).")
 
