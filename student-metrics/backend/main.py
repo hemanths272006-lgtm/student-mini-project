@@ -149,7 +149,8 @@ def init_db_and_seed():
             "(SELECT count(*) FROM category_assignments WHERE learner_category = 'Slow Learner'), "
             "(SELECT count(*) FROM category_assignments WHERE learner_category = 'Fast Learner'), "
             "(SELECT count(*) FROM online_tests WHERE learner_category = 'Slow Learner'), "
-            "(SELECT count(*) FROM online_tests WHERE learner_category = 'Fast Learner')"
+            "(SELECT count(*) FROM online_tests WHERE learner_category = 'Fast Learner'), "
+            "(SELECT count(*) FROM lecturers l JOIN users u ON l.user_id = u.id WHERE l.employee_id = 'LEC001' AND l.is_verified = TRUE AND u.name != 'Google Student Account')"
         )).first()
         if (
             row and row[0] >= 1 and row[1] >= len(SUBJECT_DEFAULTS) and row[2] >= 180
@@ -159,6 +160,7 @@ def init_db_and_seed():
             and row[12] >= 1 and row[13] >= 10 and row[14] == 0 and row[15] >= 1
             and row[16] >= 1 and row[17] >= 1 and row[18] >= 1
             and row[19] >= 1 and row[20] >= 1 and row[21] >= 1 and row[22] >= 1
+            and row[23] >= 1
         ):
             print(f"Database already initialized ({row[2]} students, {row[1]} subjects, {row[4]} marks, {row[11]} attendance). Fast startup complete.")
             return

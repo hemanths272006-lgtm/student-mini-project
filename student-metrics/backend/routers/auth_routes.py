@@ -504,6 +504,14 @@ def demo_login(
         if req.email:
             user = db.query(User).filter(User.email == req.email, User.role == "lecturer").first()
         if not user:
+            user = (
+                db.query(User)
+                .join(Lecturer, Lecturer.user_id == User.id)
+                .filter(User.role == "lecturer", Lecturer.is_verified == True, Lecturer.is_active == True)
+                .order_by(User.id)
+                .first()
+            )
+        if not user:
             user = db.query(User).filter(User.role == "lecturer").order_by(User.id).first()
         if not user:
             raise HTTPException(status_code=404, detail="No lecturer account found.")

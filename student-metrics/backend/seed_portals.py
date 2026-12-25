@@ -649,6 +649,20 @@ def ensure_vtu_upgrade_data(db: Session):
     admin_user = db.query(User).filter(User.role == "admin").first()
     uploader_uid = lec_primary.user_id if lec_primary else (admin_user.id if admin_user else None)
 
+    if lec_primary:
+        changed_lec = False
+        if not lec_primary.is_verified:
+            lec_primary.is_verified = True
+            changed_lec = True
+        if not lec_primary.is_active:
+            lec_primary.is_active = True
+            changed_lec = True
+        if lec_primary.user and lec_primary.user.name == "Google Student Account":
+            lec_primary.user.name = "Dr. Vikram Hegde"
+            changed_lec = True
+        if changed_lec:
+            db.commit()
+
     # ----------------------------------------------------
     # 1. INDIVIDUAL STUDENT ACCOUNTS FOR ALL STUDENTS
     # ----------------------------------------------------
