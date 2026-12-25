@@ -6,7 +6,8 @@ from models import (
     User, Lecturer, SubjectAssignment, OnlineTest, TestQuestion,
     StudentTestAttempt, StudyProof, Doubt, DoubtReply, StudyMaterial,
     PreviousYearPaper, Timetable, AttendanceRecord, Notification, ActivityLog,
-    Student, Subject, Assessment, Mark
+    Student, Subject, Assessment, Mark,
+    StudyTimetable, CategoryAssignment, AssignmentSubmission
 )
 from auth import hash_password
 
@@ -1322,4 +1323,273 @@ def ensure_vtu_upgrade_data(db: Session):
                 db.flush()
             db.commit()
             print(f"Seeded {len(records_to_insert)} subject-wise AttendanceRecord entries.")
+
+    # ----------------------------------------------------
+    # 6. SAMPLE STUDY PROOFS PER ASSIGNED VTU SUBJECT
+    # ----------------------------------------------------
+    all_students_sec_a = (
+        db.query(Student)
+        .filter(Student.section == "A")
+        .order_by(Student.id)
+        .limit(4)
+        .all()
+    )
+    if all_students_sec_a:
+        st1 = all_students_sec_a[0]
+        st2 = all_students_sec_a[1] if len(all_students_sec_a) > 1 else st1
+        st3 = all_students_sec_a[2] if len(all_students_sec_a) > 2 else st1
+        sample_proofs_catalog = [
+            (se_sub, st1, "BCS501: Agile Scrum & SRS Use Case Diagram Notes",
+             "Completed handwritten SRS stakeholder template and UML sequence diagram notes.",
+             "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800", "image", 65, "Pending", None, None),
+            (se_sub, st2, "BCS501: Software Process Models Comparison Sheet",
+             "Summarized Waterfall, Spiral, Incremental, and Prototyping tradeoffs for CIE-1.",
+             "https://images.unsplash.com/photo-1517842645767-c639042777db?w=800", "image", 50, "Pending", None, None),
+            (se_sub, st3, "BCS501: COCOMO Cost Estimation Solved Examples",
+             "Worked through 6 Basic and Intermediate COCOMO numerical problems.",
+             "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800", "image", 75, "Verified",
+             "Verified and approved by faculty.", lec_primary),
+            (toc_sub, st2, "BCS503: DFA & NFA Subset Construction Practice",
+             "Converted 8 epsilon-NFAs into minimal DFAs with transition tables.",
+             "https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=800", "image", 60, "Pending", None, None),
+            (cn_sub, st3, "BCS502: TCP Congestion Control & CIDR Lab Log",
+             "Captured Wireshark handshake trace and solved VLSM subnetting worksheet.",
+             "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800", "image", 55, "Resubmission Required",
+             "Please include the broadcast address step clearly and resubmit.", lec_cn),
+        ]
+        existing_proof_titles = {r[0] for r in db.query(StudyProof.title).all()}
+        proofs_added = 0
+        for sub_obj, stu_obj, title, desc, url, ftype, mins, st_val, fb, ver_lec in sample_proofs_catalog:
+            if sub_obj and stu_obj and title not in existing_proof_titles:
+                db.add(StudyProof(
+                    student_id=stu_obj.id,
+                    subject_id=sub_obj.id,
+                    title=title,
+                    description=desc,
+                    file_url=url,
+                    file_type=ftype,
+                    study_duration_minutes=mins,
+                    status=st_val,
+                    feedback=fb,
+                    verified_by=ver_lec.id if (ver_lec and st_val != "Pending") else None,
+                    verified_at=datetime.utcnow() - timedelta(hours=6) if st_val != "Pending" else None,
+                    created_at=datetime.utcnow() - timedelta(hours=12)
+                ))
+                existing_proof_titles.add(title)
+                proofs_added += 1
+        if proofs_added > 0:
+            db.commit()
+            print(f"Seeded {proofs_added} sample StudyProof submissions.")
+
+    # ----------------------------------------------------
+    # 7. SAMPLE STUDY TIMETABLES (SLOW, AVERAGE & FAST)
+    # ----------------------------------------------------
+    bcs501_mat_1 = db.query(StudyMaterial).filter(
+        StudyMaterial.file_url.like("%BCS501_Module_1%")
+    ).first()
+    bcs501_mat_2 = db.query(StudyMaterial).filter(
+        StudyMaterial.file_url.like("%BCS501_Module_2%")
+    ).first()
+    bcs501_mat_3 = db.query(StudyMaterial).filter(
+        StudyMaterial.file_url.like("%BCS501_Module_3%")
+    ).first()
+
+    study_tt_samples = [
+        (se_sub, lec_primary, "A", "Slow Learner", "Monday", "06:00 PM - 07:00 PM",
+         "Module 1 Foundations: Waterfall vs Agile Basics",
+         "Read simplified summary notes, draw block diagrams of SDLC phases, and write 5 short definitions.",
+         bcs501_mat_1.id if bcs501_mat_1 else None),
+        (se_sub, lec_primary, "A", "Average Learner", "Wednesday", "06:30 PM - 07:30 PM",
+         "Module 2 Requirements: SRS & Use Case Modeling",
+         "Draft functional/non-functional requirements for a library portal and solve 3 Use Case scenarios.",
+         bcs501_mat_2.id if bcs501_mat_2 else None),
+        (se_sub, lec_primary, "A", "Fast Learner", "Friday", "07:00 PM - 08:00 PM",
+         "Module 3 Agile Architecture & Velocity Optimization",
+         "Compare Scrum vs XP metrics, analyze CI/CD risk reduction, and solve past VTU 10-mark case studies.",
+         bcs501_mat_3.id if bcs501_mat_3 else None),
+        (cn_sub, lec_cn, "A", "Slow Learner", "Tuesday", "06:00 PM - 07:00 PM",
+         "OSI Model & IPv4 Subnetting Basics",
+         "Practice 5 step-by-step Class C subnet mask splits and review packet header diagrams.",
+         None),
+        (cn_sub, lec_cn, "A", "Average Learner", "Thursday", "06:30 PM - 07:30 PM",
+         "Routing Protocols: RIP vs OSPF Walkthrough",
+         "Trace shortest-path tree updates across a 5-node topology and attempt mid-level MCQs.",
+         None),
+        (cn_sub, lec_cn, "A", "Fast Learner", "Saturday", "11:30 AM - 12:30 PM",
+         "TCP Congestion Control & AIMD Analysis",
+         "Analyze slow-start vs congestion-avoidance graphs under packet loss scenarios.",
+         None),
+        (toc_sub, lec_toc, "A", "Slow Learner", "Monday", "07:15 PM - 08:15 PM",
+         "Finite Automata Fundamentals (DFA Walkthrough)",
+         "Trace 6 binary string acceptance examples by hand on simple 3-state DFAs.",
+         None),
+        (toc_sub, lec_toc, "A", "Average Learner", "Wednesday", "07:45 PM - 08:45 PM",
+         "NFA to DFA Conversion & Regular Expressions",
+         "Convert 4 NFAs with epsilon moves into equivalent DFAs and verify edge transitions.",
+         None),
+        (toc_sub, lec_toc, "A", "Fast Learner", "Friday", "08:15 PM - 09:15 PM",
+         "Pumping Lemma & Undecidability Proofs",
+         "Construct formal Pumping Lemma contradictions and Turing reduction proofs.",
+         None),
+    ]
+    existing_tt_keys = {
+        (r.subject_id, r.section, r.learner_category)
+        for r in db.query(StudyTimetable).all()
+    }
+    tt_added = 0
+    for sub_obj, lec_obj, sec, cat, day, slot, topic, activity, mat_id in study_tt_samples:
+        if sub_obj and lec_obj and (sub_obj.id, sec, cat) not in existing_tt_keys:
+            db.add(StudyTimetable(
+                lecturer_id=lec_obj.id,
+                subject_id=sub_obj.id,
+                section=sec,
+                learner_category=cat,
+                day_of_week=day,
+                time_slot=slot,
+                topic=topic,
+                activity=activity,
+                material_id=mat_id,
+                created_at=datetime.utcnow() - timedelta(days=1)
+            ))
+            existing_tt_keys.add((sub_obj.id, sec, cat))
+            tt_added += 1
+    if tt_added > 0:
+        db.commit()
+        print(f"Seeded {tt_added} personalized StudyTimetable slots (Slow, Average, Fast).")
+
+    # ----------------------------------------------------
+    # 8. CATEGORY-WISE ONLINE MCQ TESTS (SLOW, AVERAGE, FAST)
+    # ----------------------------------------------------
+    existing_test_cats = {
+        (t.subject_id, t.learner_category or "All")
+        for t in db.query(OnlineTest).all()
+    }
+    cat_tests_catalog = [
+        (se_sub, lec_primary, "BCS501: Foundational Concepts Check (Slow Learner Track)", "Slow Learner", 15, [
+            ("What does SDLC stand for in Software Engineering?",
+             "Software Design Logic Cycle", "Software Development Life Cycle", "System Data Layer Control", "Structured Debugging Life Code", "B",
+             "SDLC stands for Software Development Life Cycle — the structured phases of building software."),
+            ("Which process model executes phases strictly one after another in linear sequence?",
+             "Waterfall Model", "Agile Scrum", "Spiral Model", "Extreme Programming", "A",
+             "The classical Waterfall model follows sequential phases from requirements through maintenance."),
+            ("What does SRS stand for in Requirements Engineering?",
+             "Software Review Sheet", "Software Requirements Specification", "System Runtime Standard", "Sprint Release Schedule", "B",
+             "SRS documents functional and non-functional system requirements agreed upon with stakeholders."),
+        ]),
+        (se_sub, lec_primary, "BCS501: Applied Design & Testing Assessment (Average Learner Track)", "Average Learner", 20, [
+            ("Which UML diagram focuses on objects, classes, attributes, and their static relationships?",
+             "Sequence Diagram", "Class Diagram", "Activity Diagram", "Statechart Diagram", "B",
+             "Class diagrams capture static class structure, methods, attributes, and associations."),
+            ("Which testing technique designs test cases solely from input/output specifications without inspecting code?",
+             "White-Box Testing", "Black-Box Testing", "Cyclomatic Testing", "Mutation Testing", "B",
+             "Black-box testing treats software as an opaque unit validated via equivalence partitioning and boundary values."),
+            ("In Agile Scrum, who prioritizes items in the Product Backlog to maximize stakeholder value?",
+             "Scrum Master", "Product Owner", "QA Lead", "Release Manager", "B",
+             "The Product Owner owns and prioritizes the Product Backlog items."),
+        ]),
+        (se_sub, lec_primary, "BCS501: Advanced Architecture, Risk & Estimation (Fast Learner Track)", "Fast Learner", 20, [
+            ("In COCOMO effort estimation E = a * (KLOC)^b, which project mode has the highest exponent b?",
+             "Organic Mode", "Semi-Detached Mode", "Embedded Mode", "Linear Prototype Mode", "C",
+             "Embedded mode systems have tight hardware/operational constraints, yielding exponent b = 1.20."),
+            ("McCabe's Cyclomatic Complexity V(G) = E - N + 2P equals the number of:",
+             "Global variables", "Independent linear execution paths", "Class inheritance depth levels", "External API endpoints", "B",
+             "Cyclomatic complexity measures the minimum linearly independent paths through a control-flow graph."),
+            ("Which design goal promotes independent deployability and easier unit testing across modules?",
+             "High Coupling & Low Cohesion", "Low Coupling & High Cohesion", "Circular Dependencies", "Shared Mutable Globals", "B",
+             "High cohesion within a module paired with loose coupling between modules improves maintainability."),
+        ]),
+    ]
+    cat_tests_added = 0
+    for sub_obj, lec_obj, title, cat, dur, q_list in cat_tests_catalog:
+        if sub_obj and (sub_obj.id, cat) not in existing_test_cats:
+            t = OnlineTest(
+                title=title,
+                subject_id=sub_obj.id,
+                section="All",
+                learner_category=cat,
+                created_by=lec_obj.id if lec_obj else None,
+                duration_minutes=dur,
+                total_marks=float(len(q_list) * 2),
+                passing_marks=float(len(q_list)),
+                is_active=True,
+                created_at=datetime.utcnow() - timedelta(hours=10)
+            )
+            db.add(t)
+            db.flush()
+            for q_text, oa, ob, oc, od, ans, exp in q_list:
+                db.add(TestQuestion(
+                    test_id=t.id,
+                    question_text=q_text,
+                    option_a=oa, option_b=ob, option_c=oc, option_d=od,
+                    correct_option=ans, explanation=exp, marks=2.0
+                ))
+            existing_test_cats.add((sub_obj.id, cat))
+            cat_tests_added += 1
+    if cat_tests_added > 0:
+        db.commit()
+        print(f"Seeded {cat_tests_added} category-specific OnlineTests (Slow, Average, Fast).")
+
+    # ----------------------------------------------------
+    # 9. SAMPLE CATEGORY-WISE ASSIGNMENTS & SUBMISSION
+    # ----------------------------------------------------
+    existing_assign_cats = {
+        (a.subject_id, a.learner_category)
+        for a in db.query(CategoryAssignment).all()
+    }
+    due_future = datetime.utcnow() + timedelta(days=10)
+    sample_assignments = [
+        (se_sub, lec_primary, "All", "Slow Learner",
+         "BCS501 Foundational Worksheet: SDLC Phases & SRS Basics",
+         "1. Draw and label the 5 classic Waterfall SDLC phases with one example deliverable for each.\n2. List 4 differences between Functional and Non-Functional Requirements.",
+         20.0),
+        (se_sub, lec_primary, "All", "Average Learner",
+         "BCS501 Applied Assignment: Use Case & Sprint Planning",
+         "1. Prepare a Use Case diagram + 3 actor scenarios for an Online Exam Portal.\n2. Explain how Agile Scrum Sprint Retrospectives improve team velocity.",
+         20.0),
+        (se_sub, lec_primary, "All", "Fast Learner",
+         "BCS501 Challenge Assignment: COCOMO-II & Microservice Tradeoffs",
+         "1. Estimate effort & schedule using Intermediate COCOMO for a 42 KLOC embedded avionics module.\n2. Critique Monolith vs Event-Driven Microservices on coupling, fault isolation, and testability.",
+         25.0),
+        (toc_sub, lec_toc, "All", "Average Learner",
+         "BCS503 Practice Set: NFA to DFA & Regular Grammars",
+         "1. Convert the given epsilon-NFA over {0,1} into a minimal DFA.\n2. Write a regular expression for strings ending in '101'.",
+         20.0),
+    ]
+    created_assignments = []
+    for sub_obj, lec_obj, sec, cat, title, qns, max_m in sample_assignments:
+        if sub_obj and lec_obj and (sub_obj.id, cat) not in existing_assign_cats:
+            a_row = CategoryAssignment(
+                lecturer_id=lec_obj.id,
+                subject_id=sub_obj.id,
+                section=sec,
+                learner_category=cat,
+                title=title,
+                questions=qns,
+                max_marks=max_m,
+                due_date=due_future,
+                created_at=datetime.utcnow() - timedelta(days=1)
+            )
+            db.add(a_row)
+            db.flush()
+            created_assignments.append(a_row)
+            existing_assign_cats.add((sub_obj.id, cat))
+    if created_assignments:
+        # Add one sample submission on the first assignment so lecturers see submission + grading immediately
+        first_stu = all_students_sec_a[0] if all_students_sec_a else db.query(Student).first()
+        if first_stu and created_assignments:
+            first_a = created_assignments[0]
+            already_sub = db.query(AssignmentSubmission).filter(
+                AssignmentSubmission.assignment_id == first_a.id,
+                AssignmentSubmission.student_id == first_stu.id
+            ).first()
+            if not already_sub:
+                db.add(AssignmentSubmission(
+                    assignment_id=first_a.id,
+                    student_id=first_stu.id,
+                    submission_text="1. Waterfall phases: Requirements -> Design -> Implementation -> Testing -> Maintenance.\n2. Functional defines system actions (e.g. submit quiz), while non-functional defines quality attributes (e.g. <200ms latency, 99.9% uptime).",
+                    status="Submitted",
+                    submitted_at=datetime.utcnow() - timedelta(hours=3)
+                ))
+        db.commit()
+        print(f"Seeded {len(created_assignments)} sample CategoryAssignments.")
 

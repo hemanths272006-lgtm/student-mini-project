@@ -21,6 +21,15 @@ const CATEGORY_BADGE = {
   'Slow Learner': 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
+const EMPTY_SLOT = (cat = 'Slow Learner') => ({
+  day_of_week: cat === 'Slow Learner' ? 'Monday' : cat === 'Average Learner' ? 'Wednesday' : 'Friday',
+  time_slot: cat === 'Slow Learner' ? '06:00 PM - 07:00 PM' : cat === 'Average Learner' ? '06:30 PM - 07:30 PM' : '07:00 PM - 08:00 PM',
+  topic: '',
+  activity: '',
+  material_id: '',
+  material_url: '',
+});
+
 export const LecturerStudyTimetable = () => {
   const [entries, setEntries] = useState([]);
   const [assignedClasses, setAssignedClasses] = useState([]);
@@ -34,6 +43,13 @@ export const LecturerStudyTimetable = () => {
 
   const [showModal, setShowModal] = useState(false);
   const [editingEntry, setEditingEntry] = useState(null);
+  const [modalClassKey, setModalClassKey] = useState('');
+  const [activeModalCategory, setActiveModalCategory] = useState('Slow Learner');
+  const [slotsByCategory, setSlotsByCategory] = useState({
+    'Slow Learner': EMPTY_SLOT('Slow Learner'),
+    'Average Learner': EMPTY_SLOT('Average Learner'),
+    'Fast Learner': EMPTY_SLOT('Fast Learner'),
+  });
   const [formData, setFormData] = useState({
     classKey: '',
     learner_category: 'Slow Learner',
@@ -63,9 +79,11 @@ export const LecturerStudyTimetable = () => {
       setAssignedClasses(clsList);
       setMaterials(matRes?.resources || []);
       if (clsList.length > 0) {
+        const firstKey = `${clsList[0].subject_id}:${clsList[0].section}`;
+        setModalClassKey(firstKey);
         setFormData((prev) => ({
           ...prev,
-          classKey: `${clsList[0].subject_id}:${clsList[0].section}`,
+          classKey: firstKey,
         }));
       }
     } catch (err) {
@@ -100,17 +118,56 @@ export const LecturerStudyTimetable = () => {
       filterClassKey ||
       (assignedClasses[0] ? `${assignedClasses[0].subject_id}:${assignedClasses[0].section}` : '');
     setEditingEntry(null);
-    setFormData({
-      classKey: defaultKey,
-      learner_category: filterCategory !== 'All' ? filterCategory : 'Slow Learner',
-      day_of_week: 'Monday',
-      time_slot: '06:00 PM - 07:00 PM',
-      topic: '',
-      activity: '',
-      material_id: '',
-      material_url: '',
+    setModalClassKey(defaultKey);
+    setActiveModalCategory(filterCategory !== 'All' ? filterCategory : 'Slow Learner');
+    setSlotsByCategory({
+      'Slow Learner': EMPTY_SLOT('Slow Learner'),
+      'Average Learner': EMPTY_SLOT('Average Learner'),
+      'Fast Learner': EMPTY_SLOT('Fast Learner'),
     });
     setShowModal(true);
+  };
+
+  const handleLoadSampleSlots = () => {
+    const clsObj = assignedClasses.find((c) => `${c.subject_id}:${c.section}` === modalClassKey);
+    const subCode = clsObj?.subject_code || 'Subject';
+    const subMats = materials.filter((m) => !clsObj || m.subject_id === clsObj.subject_id);
+    setSlotsByCategory({
+      'Slow Learner': {
+        day_of_week: 'Monday',
+        time_slot: '06:00 PM - 07:00 PM',
+        topic: `${subCode} Module 1 Foundations & Key Definitions`,
+        activity: 'Review core diagrams, rewrite step-by-step solved examples, and solve 5 basic check questions.',
+        material_id: subMats[0] ? String(subMats[0].id) : '',
+        material_url: '',
+      },
+      'Average Learner': {
+        day_of_week: 'Wednesday',
+        time_slot: '06:30 PM - 07:30 PM',
+        topic: `${subCode} Applied Concepts & Problem Solving`,
+        activity: 'Solve mid-level VTU numerical/modeling questions and complete a 20-minute topic quiz.',
+        material_id: subMats[1] ? String(subMats[1].id) : subMats[0] ? String(subMats[0].id) : '',
+        material_url: '',
+      },
+      'Fast Learner': {
+        day_of_week: 'Friday',
+        time_slot: '07:00 PM - 08:00 PM',
+        topic: `${subCode} Advanced Architecture & Past Paper Challenges`,
+        activity: 'Tackle 10-mark analytical VTU case studies, compare tradeoffs, and peer-review solutions.',
+        material_id: subMats[2] ? String(subMats[2].id) : subMats[0] ? String(subMats[0].id) : '',
+        material_url: '',
+      },
+    });
+  };
+
+  const updateActiveSlot = (field, value) => {
+    setSlotsByCategory((prev) => ({
+      ...prev,
+      [activeModalCategory]: {
+        ...prev[activeModalCategory],
+        [field]: value,
+      },
+    }));
   };
 
   const openEditModal = (entry) => {
@@ -130,35 +187,72 @@ export const LecturerStudyTimetable = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!formData.classKey) {
+    if (editingEntry) {
+      if (!formData.classKey) {
+        setMessage({ type: 'error', text: 'Please select an assigned subject & section.' });
+        return;
+      }
+      const [subIdStr, sec] = formData.classKey.split(':');
+      const payload = {
+        subject_id: Number(subIdStr),
+        section: sec,
+        learner_category: formData.learner_category,
+        day_of_week: formData.day_of_week,
+        time_slot: formData.time_slot.trim(),
+        topic: formData.topic.trim(),
+        activity: formData.activity.trim(),
+        material_id: formData.material_id ? Number(formData.material_id) : null,
+        material_url: formData.material_url.trim() || null,
+      };
+      try {
+        setSaving(true);
+        await LecturerService.updateStudyTimetable(editingEntry.id, payload);
+        setMessage({ type: 'success', text: 'Study timetable entry updated.' });
+        setShowModal(false);
+        await loadEntries();
+      } catch (err) {
+        setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to save study timetable.' });
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    if (!modalClassKey) {
       setMessage({ type: 'error', text: 'Please select an assigned subject & section.' });
       return;
     }
-    const [subIdStr, sec] = formData.classKey.split(':');
-    const payload = {
-      subject_id: Number(subIdStr),
-      section: sec,
-      learner_category: formData.learner_category,
-      day_of_week: formData.day_of_week,
-      time_slot: formData.time_slot.trim(),
-      topic: formData.topic.trim(),
-      activity: formData.activity.trim(),
-      material_id: formData.material_id ? Number(formData.material_id) : null,
-      material_url: formData.material_url.trim() || null,
-    };
+    const [subIdStr, sec] = modalClassKey.split(':');
+    const filledSlots = CATEGORY_OPTIONS.map((c) => [c.value, slotsByCategory[c.value]]).filter(
+      ([, slot]) => slot && slot.topic.trim() && slot.activity.trim()
+    );
+    if (filledSlots.length === 0) {
+      setMessage({ type: 'error', text: 'Fill Topic & Activity for at least one learner category (Slow, Average, or Fast).' });
+      return;
+    }
     try {
       setSaving(true);
-      if (editingEntry) {
-        await LecturerService.updateStudyTimetable(editingEntry.id, payload);
-        setMessage({ type: 'success', text: 'Study timetable entry updated.' });
-      } else {
-        await LecturerService.createStudyTimetable(payload);
-        setMessage({ type: 'success', text: 'Study timetable entry added.' });
+      for (const [catName, slot] of filledSlots) {
+        await LecturerService.createStudyTimetable({
+          subject_id: Number(subIdStr),
+          section: sec,
+          learner_category: catName,
+          day_of_week: slot.day_of_week,
+          time_slot: slot.time_slot.trim(),
+          topic: slot.topic.trim(),
+          activity: slot.activity.trim(),
+          material_id: slot.material_id ? Number(slot.material_id) : null,
+          material_url: slot.material_url.trim() || null,
+        });
       }
+      setMessage({
+        type: 'success',
+        text: `Created ${filledSlots.length} study timetable slot${filledSlots.length > 1 ? 's' : ''} (${filledSlots.map(([c]) => c.replace(' Learner', '')).join(', ')}).`,
+      });
       setShowModal(false);
       await loadEntries();
     } catch (err) {
-      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to save study timetable.' });
+      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to create study timetable.' });
     } finally {
       setSaving(false);
     }
@@ -185,7 +279,8 @@ export const LecturerStudyTimetable = () => {
     [assignedClasses]
   );
 
-  const selectedModalSubjectId = formData.classKey ? Number(formData.classKey.split(':')[0]) : null;
+  const activeClassForMat = editingEntry ? formData.classKey : modalClassKey;
+  const selectedModalSubjectId = activeClassForMat ? Number(activeClassForMat.split(':')[0]) : null;
   const materialOptions = useMemo(() => {
     const filtered = selectedModalSubjectId
       ? materials.filter((m) => m.subject_id === selectedModalSubjectId)
@@ -353,13 +448,20 @@ export const LecturerStudyTimetable = () => {
           onClick={() => setShowModal(false)}
         >
           <div
-            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-pink-100 pb-3">
-              <h3 className="text-lg font-bold text-slate-900">
-                {editingEntry ? 'Edit Study Timetable Slot' : 'Add Study Timetable Slot'}
-              </h3>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  {editingEntry ? 'Edit Study Timetable Slot' : 'Create Study Timetable (Slow / Average / Fast)'}
+                </h3>
+                {!editingEntry && (
+                  <p className="text-xs text-slate-500">
+                    Switch category tabs to create plans for one or all three learner categories together
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
@@ -369,107 +471,257 @@ export const LecturerStudyTimetable = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="space-y-3.5">
-              <CustomSelect
-                label="Assigned Subject & Section"
-                value={formData.classKey}
-                onChange={(val) => setFormData({ ...formData, classKey: val, material_id: '' })}
-                icon={BookOpen}
-                options={classOptions}
-              />
-
-              <CustomSelect
-                label="Target Learner Category"
-                value={formData.learner_category}
-                onChange={(val) => setFormData({ ...formData, learner_category: val })}
-                icon={Layers}
-                options={CATEGORY_OPTIONS}
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {editingEntry ? (
+              <form onSubmit={handleSave} className="space-y-3.5">
                 <CustomSelect
-                  label="Day of Week"
-                  value={formData.day_of_week}
-                  onChange={(val) => setFormData({ ...formData, day_of_week: val })}
-                  options={DAY_OPTIONS}
+                  label="Assigned Subject & Section"
+                  value={formData.classKey}
+                  onChange={(val) => setFormData({ ...formData, classKey: val, material_id: '' })}
+                  icon={BookOpen}
+                  options={classOptions}
                 />
+
+                <CustomSelect
+                  label="Target Learner Category"
+                  value={formData.learner_category}
+                  onChange={(val) => setFormData({ ...formData, learner_category: val })}
+                  icon={Layers}
+                  options={CATEGORY_OPTIONS}
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <CustomSelect
+                    label="Day of Week"
+                    value={formData.day_of_week}
+                    onChange={(val) => setFormData({ ...formData, day_of_week: val })}
+                    options={DAY_OPTIONS}
+                  />
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Time Slot</label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.time_slot}
+                      onChange={(e) => setFormData({ ...formData, time_slot: e.target.value })}
+                      placeholder="e.g. 06:00 PM - 07:00 PM"
+                      className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Time Slot</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Topic</label>
                   <input
                     type="text"
                     required
-                    value={formData.time_slot}
-                    onChange={(e) => setFormData({ ...formData, time_slot: e.target.value })}
-                    placeholder="e.g. 06:00 PM - 07:00 PM"
+                    value={formData.topic}
+                    onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
+                    placeholder="e.g. Module 2: Agile Sprint Planning & SRS"
                     className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Topic</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.topic}
-                  onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
-                  placeholder="e.g. Module 2: Agile Sprint Planning & SRS"
-                  className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Recommended Activity</label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={formData.activity}
+                    onChange={(e) => setFormData({ ...formData, activity: e.target.value })}
+                    placeholder="e.g. Solve 5 worked examples, revise lecture slides, and practice quiz..."
+                    className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  />
+                </div>
+
+                <CustomSelect
+                  label="Linked Study Material (Optional)"
+                  value={formData.material_id}
+                  onChange={(val) => setFormData({ ...formData, material_id: val })}
+                  clearable
+                  searchable
+                  placeholder="Select uploaded PDF resource"
+                  options={materialOptions}
                 />
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Recommended Activity</label>
-                <textarea
-                  rows={2}
-                  required
-                  value={formData.activity}
-                  onChange={(e) => setFormData({ ...formData, activity: e.target.value })}
-                  placeholder="e.g. Solve 5 worked examples, revise lecture slides, and practice quiz..."
-                  className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
-                />
-              </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    External Reference URL (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    value={formData.material_url}
+                    onChange={(e) => setFormData({ ...formData, material_url: e.target.value })}
+                    placeholder="https://..."
+                    className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                  />
+                </div>
 
-              <CustomSelect
-                label="Linked Study Material (Optional)"
-                value={formData.material_id}
-                onChange={(val) => setFormData({ ...formData, material_id: val })}
-                clearable
-                searchable
-                placeholder="Select uploaded PDF resource"
-                options={materialOptions}
-              />
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowModal(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md disabled:opacity-60"
+                  >
+                    {saving ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleSave} className="space-y-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                  <div className="flex-1">
+                    <CustomSelect
+                      label="Assigned Subject & Section"
+                      value={modalClassKey}
+                      onChange={(val) => setModalClassKey(val)}
+                      icon={BookOpen}
+                      options={classOptions}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLoadSampleSlots}
+                    className="px-3.5 py-2.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-rose-700 border border-pink-200 text-xs font-bold whitespace-nowrap"
+                  >
+                    Fill Sample (All 3 Categories)
+                  </button>
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  External Reference URL (Optional)
-                </label>
-                <input
-                  type="url"
-                  value={formData.material_url}
-                  onChange={(e) => setFormData({ ...formData, material_url: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
-                />
-              </div>
+                {/* Category Tabs for Slow / Average / Fast */}
+                <div className="p-3 rounded-2xl bg-pink-50/60 border border-pink-100 space-y-2">
+                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-rose-600" />
+                    Select Category Tab to Configure
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {CATEGORY_OPTIONS.map((cat) => {
+                      const slot = slotsByCategory[cat.value];
+                      const ready = Boolean(slot?.topic?.trim() && slot?.activity?.trim());
+                      const active = activeModalCategory === cat.value;
+                      return (
+                        <button
+                          key={cat.value}
+                          type="button"
+                          onClick={() => setActiveModalCategory(cat.value)}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 ${
+                            active
+                              ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white border-transparent shadow-sm'
+                              : 'bg-white text-slate-700 border-pink-200 hover:border-pink-400'
+                          }`}
+                        >
+                          <span>{cat.value.replace(' Learner', '')}</span>
+                          {ready && (
+                            <span
+                              className={`w-2 h-2 rounded-full ${active ? 'bg-white' : 'bg-emerald-500'}`}
+                              title="Configured"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md disabled:opacity-60"
-                >
-                  {saving ? 'Saving...' : editingEntry ? 'Save Changes' : 'Create Entry'}
-                </button>
-              </div>
-            </form>
+                {(() => {
+                  const activeSlot = slotsByCategory[activeModalCategory] || EMPTY_SLOT(activeModalCategory);
+                  return (
+                    <div className="space-y-3 p-4 rounded-2xl bg-pink-50/30 border border-pink-100">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <CustomSelect
+                          label="Day of Week"
+                          value={activeSlot.day_of_week}
+                          onChange={(val) => updateActiveSlot('day_of_week', val)}
+                          options={DAY_OPTIONS}
+                        />
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1">Time Slot</label>
+                          <input
+                            type="text"
+                            value={activeSlot.time_slot}
+                            onChange={(e) => updateActiveSlot('time_slot', e.target.value)}
+                            placeholder="e.g. 06:00 PM - 07:00 PM"
+                            className="w-full px-3.5 py-2 text-sm bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {activeModalCategory} Topic
+                        </label>
+                        <input
+                          type="text"
+                          value={activeSlot.topic}
+                          onChange={(e) => updateActiveSlot('topic', e.target.value)}
+                          placeholder={`Study topic for ${activeModalCategory}...`}
+                          className="w-full px-3.5 py-2 text-sm bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          Recommended Activity
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={activeSlot.activity}
+                          onChange={(e) => updateActiveSlot('activity', e.target.value)}
+                          placeholder={`Study tasks for ${activeModalCategory}...`}
+                          className="w-full px-3.5 py-2 text-sm bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                        />
+                      </div>
+
+                      <CustomSelect
+                        label="Linked Study Material (Optional)"
+                        value={activeSlot.material_id}
+                        onChange={(val) => updateActiveSlot('material_id', val)}
+                        clearable
+                        searchable
+                        placeholder="Select uploaded PDF resource"
+                        options={materialOptions}
+                      />
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          External Reference URL (Optional)
+                        </label>
+                        <input
+                          type="url"
+                          value={activeSlot.material_url}
+                          onChange={(e) => updateActiveSlot('material_url', e.target.value)}
+                          placeholder="https://..."
+                          className="w-full px-3.5 py-2 text-sm bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowModal(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md disabled:opacity-60"
+                  >
+                    {saving ? 'Saving...' : 'Create Filled Slot(s)'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

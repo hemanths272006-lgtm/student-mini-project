@@ -50,12 +50,92 @@ export const LecturerTests = () => {
   // Separate question lists per learner category inside the test builder
   const [questionsByCategory, setQuestionsByCategory] = useState({
     All: [EMPTY_Q()],
-    'Slow Learner': [],
-    'Average Learner': [],
-    'Fast Learner': [],
+    'Slow Learner': [EMPTY_Q()],
+    'Average Learner': [EMPTY_Q()],
+    'Fast Learner': [EMPTY_Q()],
   });
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const handleLoadSampleQuestions = () => {
+    const subObj = assignedSubjects.find((s) => Number(s.id) === Number(testForm.subject_id));
+    const subCode = subObj?.code || 'Subject';
+    const subName = subObj?.name || 'Course Syllabus';
+    setTestForm((prev) => ({
+      ...prev,
+      title: prev.title.trim() || `${subCode} Module Assessment`,
+    }));
+    setQuestionsByCategory({
+      All: [EMPTY_Q()],
+      'Slow Learner': [
+        {
+          question_text: `[${subCode} Foundational] Which document formally captures the core objectives and scope of ${subName}?`,
+          option_a: 'Requirements & Fundamentals Specification',
+          option_b: 'Unstructured Draft Notes',
+          option_c: 'Hardware Driver Log',
+          option_d: 'Deprecated Binary Dump',
+          correct_option: 'A',
+          explanation: 'Clear foundational specification guides early design and verification.',
+          marks: 2,
+        },
+        {
+          question_text: `[${subCode} Basics] Why is step-by-step verification performed at early milestones?`,
+          option_a: 'To increase rework cost',
+          option_b: 'To catch conceptual gaps before implementation grows complex',
+          option_c: 'To skip testing completely',
+          option_d: 'To remove documentation',
+          correct_option: 'B',
+          explanation: 'Early checks detect defects cheaply.',
+          marks: 2,
+        },
+      ],
+      'Average Learner': [
+        {
+          question_text: `[${subCode} Applied] When comparing two valid design models in ${subName}, which criterion matters most?`,
+          option_a: 'Random naming',
+          option_b: 'Maintainability, modularity, and testability against requirements',
+          option_c: 'Ignoring edge cases',
+          option_d: 'Longest file length',
+          correct_option: 'B',
+          explanation: 'Practical engineering balances modularity, maintainability, and testable behavior.',
+          marks: 2,
+        },
+        {
+          question_text: `[${subCode} Practice] Which validation approach checks system behavior against boundary inputs?`,
+          option_a: 'Boundary Value Analysis',
+          option_b: 'Skipping edge inputs',
+          option_c: 'Visual color picking',
+          option_d: 'Manual guesswork',
+          correct_option: 'A',
+          explanation: 'Boundary Value Analysis systematically probes input limits.',
+          marks: 2,
+        },
+      ],
+      'Fast Learner': [
+        {
+          question_text: `[${subCode} Advanced] What is the primary architectural benefit of loose coupling and high cohesion?`,
+          option_a: 'Tighter cross-module side effects',
+          option_b: 'Independent evolution, fault isolation, and clean unit testing',
+          option_c: 'Single global mutable state',
+          option_d: 'Higher cyclomatic complexity',
+          correct_option: 'B',
+          explanation: 'High cohesion + low coupling isolates change blast radius.',
+          marks: 2,
+        },
+        {
+          question_text: `[${subCode} Challenge] How does quantitative complexity analysis improve reliability in critical systems?`,
+          option_a: 'Identifies independent execution paths needing targeted test coverage',
+          option_b: 'Eliminates integration testing',
+          option_c: 'Forces linear waterfall freezes',
+          option_d: 'Reduces CPU clock frequency',
+          correct_option: 'A',
+          explanation: 'Independent path metrics reveal complex modules requiring deeper test suites.',
+          marks: 2,
+        },
+      ],
+    });
+    setTestForm((prev) => ({ ...prev, learner_category: 'Slow Learner' }));
+  };
 
   useEffect(() => {
     loadAll();
@@ -180,9 +260,9 @@ export const LecturerTests = () => {
       });
       setQuestionsByCategory({
         All: [EMPTY_Q()],
-        'Slow Learner': [],
-        'Average Learner': [],
-        'Fast Learner': [],
+        'Slow Learner': [EMPTY_Q()],
+        'Average Learner': [EMPTY_Q()],
+        'Fast Learner': [EMPTY_Q()],
       });
     } catch (err) {
       setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to publish test.' });
@@ -407,12 +487,18 @@ export const LecturerTests = () => {
 
               {/* Learner Category Selector with Separate Questions per Category */}
               <div className="p-3.5 rounded-2xl bg-pink-50/60 border border-pink-100 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-rose-600" />
                     Learner Category &amp; Separate Question Bank
                   </span>
-                  <span className="text-[10px] text-slate-500">Switch tabs to author distinct MCQs per category</span>
+                  <button
+                    type="button"
+                    onClick={handleLoadSampleQuestions}
+                    className="px-3 py-1 rounded-xl bg-white hover:bg-pink-100 text-rose-700 border border-pink-200 text-[11px] font-bold"
+                  >
+                    Fill Sample MCQs (Slow / Avg / Fast)
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {CATEGORY_TABS.map((tab) => {

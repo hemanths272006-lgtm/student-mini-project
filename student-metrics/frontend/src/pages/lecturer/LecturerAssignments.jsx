@@ -30,14 +30,17 @@ export const LecturerAssignments = () => {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [activeAssignCat, setActiveAssignCat] = useState('Slow Learner');
   const [form, setForm] = useState({
-    title: '',
     subject_id: '',
     section: 'All',
-    learner_category: 'Slow Learner',
-    questions: '',
-    max_marks: 20,
     due_date: '',
+  });
+  const [assignDrafts, setAssignDrafts] = useState({
+    'Slow Learner': { title: '', questions: '', max_marks: 20 },
+    'Average Learner': { title: '', questions: '', max_marks: 20 },
+    'Fast Learner': { title: '', questions: '', max_marks: 25 },
+    All: { title: '', questions: '', max_marks: 20 },
   });
 
   // Submissions Review Drawer/Modal
@@ -95,22 +98,81 @@ export const LecturerAssignments = () => {
     }
   };
 
+  const updateDraft = (field, value) => {
+    setAssignDrafts((prev) => ({
+      ...prev,
+      [activeAssignCat]: {
+        ...prev[activeAssignCat],
+        [field]: value,
+      },
+    }));
+  };
+
+  const handleLoadSampleAssignments = () => {
+    const subObj = assignedSubjects.find((s) => Number(s.id) === Number(form.subject_id));
+    const code = subObj?.code || 'BCS501';
+    const name = subObj?.name || 'Subject';
+    setAssignDrafts({
+      'Slow Learner': {
+        title: `${code} Foundational Practice: Core Concepts`,
+        questions: `1. Define the key terminology and core building blocks of Module 1 in ${name}.\n2. Draw a clean labeled diagram illustrating the primary workflow with 3 bullet-point notes.`,
+        max_marks: 20,
+      },
+      'Average Learner': {
+        title: `${code} Applied Worksheet: Modeling & Problem Solving`,
+        questions: `1. Solve two representative VTU examination problems from ${name} showing intermediate steps.\n2. Compare two standard approaches highlighting where each performs better.`,
+        max_marks: 20,
+      },
+      'Fast Learner': {
+        title: `${code} Challenge Task: Case Study & Tradeoff Analysis`,
+        questions: `1. Design a scalable solution for a real-world engineering scenario in ${name}, justifying complexity & reliability metrics.\n2. Identify failure modes and propose architectural mitigations.`,
+        max_marks: 25,
+      },
+      All: { title: '', questions: '', max_marks: 20 },
+    });
+    setActiveAssignCat('Slow Learner');
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!form.subject_id) {
       setMessage({ type: 'error', text: 'Select one of your assigned subjects.' });
       return;
     }
+    const filled = CATEGORY_OPTIONS.map((c) => [c.value, assignDrafts[c.value]]).filter(
+      ([, d]) => d && d.questions.trim()
+    );
+    if (filled.length === 0) {
+      setMessage({ type: 'error', text: 'Enter assignment questions for at least one category (Slow, Average, Fast, or All).' });
+      return;
+    }
+    const subObj = assignedSubjects.find((s) => Number(s.id) === Number(form.subject_id));
+    const fallbackSubCode = subObj?.code || 'VTU';
     try {
       setSaving(true);
-      await LecturerService.createAssignment({
-        ...form,
-        subject_id: Number(form.subject_id),
-        max_marks: Number(form.max_marks),
-      });
+      for (const [catName, draft] of filled) {
+        const finalTitle = draft.title.trim() || `${fallbackSubCode} ${catName} Assignment`;
+        await LecturerService.createAssignment({
+          title: finalTitle,
+          subject_id: Number(form.subject_id),
+          section: form.section,
+          learner_category: catName,
+          questions: draft.questions.trim(),
+          max_marks: Number(draft.max_marks || 20),
+          due_date: form.due_date,
+        });
+      }
       setShowCreateModal(false);
-      setMessage({ type: 'success', text: `Assignment published for ${form.learner_category}!` });
-      setForm((prev) => ({ ...prev, title: '', questions: '' }));
+      setMessage({
+        type: 'success',
+        text: `Published ${filled.length} category assignment${filled.length > 1 ? 's' : ''} (${filled.map(([c]) => c.replace(' Learner', '')).join(', ')})!`,
+      });
+      setAssignDrafts({
+        'Slow Learner': { title: '', questions: '', max_marks: 20 },
+        'Average Learner': { title: '', questions: '', max_marks: 20 },
+        'Fast Learner': { title: '', questions: '', max_marks: 25 },
+        All: { title: '', questions: '', max_marks: 20 },
+      });
       await loadAssignments();
     } catch (err) {
       setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to create assignment.' });
@@ -313,11 +375,16 @@ export const LecturerAssignments = () => {
           onClick={() => setShowCreateModal(false)}
         >
           <div
-            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-3xl border border-pink-100 shadow-2xl w-full max-w-xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-pink-100 pb-3">
-              <h3 className="text-lg font-bold text-slate-900">Create Category Assignment</h3>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Create Category Assignments</h3>
+                <p className="text-xs text-slate-500">
+                  Author separate questions for Slow, Average, Fast, or All learners before publishing
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
@@ -328,19 +395,7 @@ export const LecturerAssignments = () => {
             </div>
 
             <form onSubmit={handleCreate} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Assignment Title</label>
-                <input
-                  type="text"
-                  required
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  placeholder="e.g. BCS501 Module 1 Problem Statement Analysis"
-                  className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <CustomSelect
                   label="Assigned Subject"
                   value={String(form.subject_id)}
@@ -359,32 +414,9 @@ export const LecturerAssignments = () => {
                   icon={Layers}
                   options={assignedSections.map((s) => ({
                     value: s,
-                    label: s === 'All' ? 'All Assigned Sections' : `Section ${s}`,
+                    label: s === 'All' ? 'All Sections' : `Section ${s}`,
                   }))}
                 />
-              </div>
-
-              <CustomSelect
-                label="Target Learner Category"
-                value={form.learner_category}
-                onChange={(val) => setForm({ ...form, learner_category: val })}
-                icon={Users}
-                options={CATEGORY_OPTIONS}
-              />
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Assignment Questions</label>
-                <textarea
-                  rows={4}
-                  required
-                  value={form.questions}
-                  onChange={(e) => setForm({ ...form, questions: e.target.value })}
-                  placeholder="1. Explain the waterfall vs agile tradeoff...&#10;2. Draw a context diagram..."
-                  className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Due Date</label>
                   <input
@@ -392,21 +424,101 @@ export const LecturerAssignments = () => {
                     required
                     value={form.due_date}
                     onChange={(e) => setForm({ ...form, due_date: e.target.value })}
-                    className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Maximum Marks</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={form.max_marks}
-                    onChange={(e) => setForm({ ...form, max_marks: Number(e.target.value) })}
-                    className="w-full px-3.5 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                    className="w-full px-3 py-2 text-sm border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
                   />
                 </div>
               </div>
+
+              {/* Category Tabs for Slow / Average / Fast / All */}
+              <div className="p-3 rounded-2xl bg-pink-50/60 border border-pink-100 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-rose-600" />
+                    Learner Category &amp; Separate Questions
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleLoadSampleAssignments}
+                    className="px-3 py-1 rounded-xl bg-white hover:bg-pink-100 text-rose-700 border border-pink-200 text-[11px] font-bold"
+                  >
+                    Fill Sample Questions (Slow / Avg / Fast)
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {CATEGORY_OPTIONS.map((opt) => {
+                    const draft = assignDrafts[opt.value];
+                    const ready = Boolean(draft?.questions?.trim());
+                    const active = activeAssignCat === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setActiveAssignCat(opt.value)}
+                        className={`px-2.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 ${
+                          active
+                            ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white border-transparent shadow-sm'
+                            : 'bg-white text-slate-700 border-pink-200 hover:border-pink-400'
+                        }`}
+                      >
+                        <span>{opt.value.replace(' Learner', '')}</span>
+                        {ready && (
+                          <span
+                            className={`w-2 h-2 rounded-full ${active ? 'bg-white' : 'bg-emerald-500'}`}
+                            title="Questions ready"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {(() => {
+                const currentDraft = assignDrafts[activeAssignCat] || { title: '', questions: '', max_marks: 20 };
+                return (
+                  <div className="space-y-3 p-4 rounded-2xl bg-pink-50/30 border border-pink-100">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {activeAssignCat} Assignment Title
+                        </label>
+                        <input
+                          type="text"
+                          value={currentDraft.title}
+                          onChange={(e) => updateDraft('title', e.target.value)}
+                          placeholder={`e.g. BCS501 ${activeAssignCat} Assignment`}
+                          className="w-full px-3.5 py-2 text-sm bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">Max Marks</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={currentDraft.max_marks}
+                          onChange={(e) => updateDraft('max_marks', Number(e.target.value))}
+                          className="w-full px-3.5 py-2 text-sm bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                        Assignment Questions for {activeAssignCat}
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={currentDraft.questions}
+                        onChange={(e) => updateDraft('questions', e.target.value)}
+                        placeholder={`Enter assignment questions for ${activeAssignCat}...\n1. Question 1...\n2. Question 2...`}
+                        className="w-full px-3.5 py-2 text-sm bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
@@ -421,7 +533,7 @@ export const LecturerAssignments = () => {
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md disabled:opacity-60"
                 >
-                  {saving ? 'Publishing...' : 'Publish Assignment'}
+                  {saving ? 'Publishing...' : 'Publish Assignment(s)'}
                 </button>
               </div>
             </form>
