@@ -38,8 +38,90 @@ from material_utils import (
 )
 import urllib.request
 
+def ensure_schema_migrations():
+    """
+    Idempotent schema creation & safe column migrations for both PostgreSQL and SQLite.
+    Always runs cleanly on startup so existing data is preserved even when fast-path seeding triggers.
+    """
+    Base.metadata.create_all(bind=engine)
+    recreate_timetables = False
+    try:
+        inspector = inspect(engine)
+        with engine.begin() as conn:
+            if inspector.has_table("students"):
+                s_cols = {c["name"] for c in inspector.get_columns("students")}
+                if "user_id" not in s_cols:
+                    conn.execute(text("ALTER TABLE students ADD COLUMN user_id INTEGER"))
+                    print("Migrated students table: added user_id column.")
+
+            if inspector.has_table("users"):
+                u_cols = {c["name"] for c in inspector.get_columns("users")}
+                if "reset_token" not in u_cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN reset_token VARCHAR(120)"))
+                    print("Migrated users table: added reset_token column.")
+                if "reset_token_expiry" not in u_cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN reset_token_expiry TIMESTAMP"))
+                    print("Migrated users table: added reset_token_expiry column.")
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_reset_token ON users (reset_token)"))
+
+            if inspector.has_table("study_materials"):
+                m_cols = {c["name"] for c in inspector.get_columns("study_materials")}
+                if "module" not in m_cols:
+                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN module VARCHAR(50) DEFAULT 'General'"))
+                if "original_filename" not in m_cols:
+                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN original_filename VARCHAR(255)"))
+                if "is_available" not in m_cols:
+                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN is_available BOOLEAN DEFAULT TRUE"))
+                if "updated_at" not in m_cols:
+                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN updated_at TIMESTAMP"))
+
+            if inspector.has_table("study_proofs"):
+                p_cols = {c["name"] for c in inspector.get_columns("study_proofs")}
+                if "updated_at" not in p_cols:
+                    conn.execute(text("ALTER TABLE study_proofs ADD COLUMN updated_at TIMESTAMP"))
+
+            if inspector.has_table("online_tests"):
+                ot_cols = {c["name"] for c in inspector.get_columns("online_tests")}
+                if "learner_category" not in ot_cols:
+                    conn.execute(text("ALTER TABLE online_tests ADD COLUMN learner_category VARCHAR(30) DEFAULT 'All'"))
+                    conn.execute(text("UPDATE online_tests SET learner_category = 'All' WHERE learner_category IS NULL"))
+                    print("Migrated online_tests table: added learner_category column (default 'All').")
+
+            if inspector.has_table("timetables"):
+                t_col_map = {c["name"]: c for c in inspector.get_columns("timetables")}
+                if "period_number" not in t_col_map:
+                    conn.execute(text("ALTER TABLE timetables ADD COLUMN period_number INTEGER DEFAULT 1"))
+                if "slot_type" not in t_col_map:
+                    conn.execute(text("ALTER TABLE timetables ADD COLUMN slot_type VARCHAR(20) DEFAULT 'Lecture'"))
+                subj_col = t_col_map.get("subject_id")
+                if engine.dialect.name == "postgresql":
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN subject_id DROP NOT NULL"))
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN lecturer_name DROP NOT NULL"))
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN start_time TYPE VARCHAR(15)"))
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN end_time TYPE VARCHAR(15)"))
+                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN room_number TYPE VARCHAR(30)"))
+                elif subj_col and subj_col.get("nullable") is False:
+                    recreate_timetables = True
+
+            if inspector.has_table("subjects") and engine.dialect.name == "postgresql":
+                conn.execute(text("ALTER TABLE subjects ALTER COLUMN name TYPE VARCHAR(120)"))
+                conn.execute(text("ALTER TABLE subjects ALTER COLUMN code TYPE VARCHAR(20)"))
+    except Exception as e:
+        print("Migration warning:", e)
+
+    if recreate_timetables:
+        try:
+            Timetable.__table__.drop(bind=engine, checkfirst=True)
+            Timetable.__table__.create(bind=engine, checkfirst=True)
+            print("Recreated SQLite timetables table with nullable Break/Lunch slots.")
+        except Exception as e:
+            print("Timetable table recreate warning:", e)
+
+
 # Helper function to initialize database and seed on first run
 def init_db_and_seed():
+    ensure_schema_migrations()
+
     # Fast-path check for already-migrated & seeded databases (cuts cold start from ~45s to <1s)
     fast_db = SessionLocal()
     try:
@@ -75,78 +157,6 @@ def init_db_and_seed():
         pass
     finally:
         fast_db.close()
-
-    Base.metadata.create_all(bind=engine)
-    recreate_timetables = False
-    try:
-        inspector = inspect(engine)
-        with engine.begin() as conn:
-            if inspector.has_table("students"):
-                s_cols = {c["name"] for c in inspector.get_columns("students")}
-                if "user_id" not in s_cols:
-                    conn.execute(text("ALTER TABLE students ADD COLUMN user_id INTEGER"))
-                    print("Migrated students table: added user_id column.")
-
-            if inspector.has_table("users"):
-                u_cols = {c["name"] for c in inspector.get_columns("users")}
-                if "reset_token" not in u_cols:
-                    conn.execute(text("ALTER TABLE users ADD COLUMN reset_token VARCHAR(120)"))
-                    print("Migrated users table: added reset_token column.")
-                if "reset_token_expiry" not in u_cols:
-                    conn.execute(text("ALTER TABLE users ADD COLUMN reset_token_expiry TIMESTAMP"))
-                    print("Migrated users table: added reset_token_expiry column.")
-                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_reset_token ON users (reset_token)"))
-
-            if inspector.has_table("study_materials"):
-                m_cols = {c["name"] for c in inspector.get_columns("study_materials")}
-                if "module" not in m_cols:
-                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN module VARCHAR(50) DEFAULT 'General'"))
-                    print("Migrated study_materials table: added module column.")
-                if "original_filename" not in m_cols:
-                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN original_filename VARCHAR(255)"))
-                    print("Migrated study_materials table: added original_filename column.")
-                if "is_available" not in m_cols:
-                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN is_available BOOLEAN DEFAULT TRUE"))
-                    print("Migrated study_materials table: added is_available column.")
-                if "updated_at" not in m_cols:
-                    conn.execute(text("ALTER TABLE study_materials ADD COLUMN updated_at TIMESTAMP"))
-                    print("Migrated study_materials table: added updated_at column.")
-
-            if inspector.has_table("study_proofs"):
-                p_cols = {c["name"] for c in inspector.get_columns("study_proofs")}
-                if "updated_at" not in p_cols:
-                    conn.execute(text("ALTER TABLE study_proofs ADD COLUMN updated_at TIMESTAMP"))
-                    print("Migrated study_proofs table: added updated_at column.")
-
-            if inspector.has_table("timetables"):
-                t_col_map = {c["name"]: c for c in inspector.get_columns("timetables")}
-                if "period_number" not in t_col_map:
-                    conn.execute(text("ALTER TABLE timetables ADD COLUMN period_number INTEGER DEFAULT 1"))
-                if "slot_type" not in t_col_map:
-                    conn.execute(text("ALTER TABLE timetables ADD COLUMN slot_type VARCHAR(20) DEFAULT 'Lecture'"))
-                subj_col = t_col_map.get("subject_id")
-                if engine.dialect.name == "postgresql":
-                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN subject_id DROP NOT NULL"))
-                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN lecturer_name DROP NOT NULL"))
-                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN start_time TYPE VARCHAR(15)"))
-                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN end_time TYPE VARCHAR(15)"))
-                    conn.execute(text("ALTER TABLE timetables ALTER COLUMN room_number TYPE VARCHAR(30)"))
-                elif subj_col and subj_col.get("nullable") is False:
-                    recreate_timetables = True
-
-            if inspector.has_table("subjects") and engine.dialect.name == "postgresql":
-                conn.execute(text("ALTER TABLE subjects ALTER COLUMN name TYPE VARCHAR(120)"))
-                conn.execute(text("ALTER TABLE subjects ALTER COLUMN code TYPE VARCHAR(20)"))
-    except Exception as e:
-        print("Migration warning:", e)
-
-    if recreate_timetables:
-        try:
-            Timetable.__table__.drop(bind=engine, checkfirst=True)
-            Timetable.__table__.create(bind=engine, checkfirst=True)
-            print("Recreated SQLite timetables table with nullable Break/Lunch slots.")
-        except Exception as e:
-            print("Timetable table recreate warning:", e)
     db = SessionLocal()
     try:
         # 1. Migrate legacy school subjects to VTU V-Sem CSE (2022 Scheme) if present

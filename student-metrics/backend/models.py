@@ -136,6 +136,7 @@ class OnlineTest(Base):
     title = Column(String(150), nullable=False)
     subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
     section = Column(String(5), default="All")  # "All", "A", "B", "C"
+    learner_category = Column(String(30), default="All", nullable=False)  # "All", "Slow Learner", "Average Learner", "Fast Learner"
     created_by = Column(Integer, ForeignKey("lecturers.id"), nullable=True)
     duration_minutes = Column(Integer, default=20)
     total_marks = Column(Float, default=20.0)
@@ -298,6 +299,76 @@ class Timetable(Base):
     room_number = Column(String(30), default="CR-201")
 
     subject = relationship("Subject")
+
+
+class StudyTimetable(Base):
+    """Personalized study timetable per learner category, subject, and section (separate from class timetable)."""
+    __tablename__ = "study_timetables"
+
+    id = Column(Integer, primary_key=True, index=True)
+    lecturer_id = Column(Integer, ForeignKey("lecturers.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True)
+    section = Column(String(5), nullable=False, index=True)
+    learner_category = Column(String(30), nullable=False, index=True)  # Slow Learner, Average Learner, Fast Learner
+    day_of_week = Column(String(15), nullable=False)  # Monday .. Sunday
+    time_slot = Column(String(50), nullable=False)
+    topic = Column(String(200), nullable=False)
+    activity = Column(String(255), nullable=False)
+    material_id = Column(Integer, ForeignKey("study_materials.id", ondelete="SET NULL"), nullable=True)
+    material_url = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    lecturer = relationship("Lecturer")
+    subject = relationship("Subject")
+    material = relationship("StudyMaterial")
+
+
+class CategoryAssignment(Base):
+    """Category-wise subject assignments created by lecturers with due dates."""
+    __tablename__ = "category_assignments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    lecturer_id = Column(Integer, ForeignKey("lecturers.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True)
+    section = Column(String(5), default="All", nullable=False, index=True)
+    learner_category = Column(String(30), default="All", nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    questions = Column(Text, nullable=False)
+    max_marks = Column(Float, default=20.0)
+    due_date = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    lecturer = relationship("Lecturer")
+    subject = relationship("Subject")
+    submissions = relationship("AssignmentSubmission", back_populates="assignment", cascade="all, delete-orphan")
+
+
+class AssignmentSubmission(Base):
+    """Student submission (text or uploaded PDF/image) & lecturer grading for a category assignment."""
+    __tablename__ = "assignment_submissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    assignment_id = Column(Integer, ForeignKey("category_assignments.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    submission_text = Column(Text, nullable=True)
+    file_url = Column(String(255), nullable=True)
+    file_type = Column(String(20), nullable=True)
+    marks = Column(Float, nullable=True)
+    remarks = Column(Text, nullable=True)
+    status = Column(String(20), default="Submitted", nullable=False)
+    graded_by = Column(Integer, ForeignKey("lecturers.id", ondelete="SET NULL"), nullable=True)
+    graded_at = Column(DateTime, nullable=True)
+    submitted_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    assignment = relationship("CategoryAssignment", back_populates="submissions")
+    student = relationship("Student")
+    grader = relationship("Lecturer")
+
+    __table_args__ = (
+        UniqueConstraint("assignment_id", "student_id", name="uq_assignment_student_submission"),
+    )
 
 class AttendanceRecord(Base):
     __tablename__ = "attendance_records"

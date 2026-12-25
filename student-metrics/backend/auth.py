@@ -123,6 +123,11 @@ def get_current_user(
 
     return user
 
+def is_demo_login_enabled() -> bool:
+    """Demo login endpoint & buttons remain disabled unless ENABLE_DEMO_LOGIN env flag is truthy."""
+    return os.getenv("ENABLE_DEMO_LOGIN", "false").strip().lower() in ("1", "true", "yes", "on")
+
+
 def require_roles(allowed_roles: List[str]):
     def role_checker(current_user = Depends(get_current_user)):
         if current_user.role not in allowed_roles:
@@ -132,4 +137,57 @@ def require_roles(allowed_roles: List[str]):
             )
         return current_user
     return role_checker
+
+
+def verify_lecturer_assignment(
+    current_user,
+    db: Session,
+    subject_id: Optional[int] = None,
+    section: Optional[str] = None,
+):
+    """
+    Resolve Lecturer profile and strictly enforce role, active/verified status,
+    assigned subject, and assigned section checks on the backend.
+    Admins bypass subject/section restrictions (fallback to first lecturer profile if needed).
+    """
+    from models import Lecturer, SubjectAssignment
+
+    lec = db.query(Lecturer).filter(Lecturer.user_id == current_user.id).first()
+    if current_user.role == "admin":
+        if not lec:
+            lec = db.query(Lecturer).first()
+        if not lec:
+            raise HTTPException(status_code=404, detail="No lecturer profile available.")
+        return lec
+
+    if current_user.role != "lecturer" or not lec:
+        raise HTTPException(status_code=403, detail="Lecturer profile required.")
+    if not lec.is_active:
+        raise HTTPException(status_code=403, detail="Lecturer account is inactive.")
+    if not lec.is_verified:
+        raise HTTPException(status_code=403, detail="Lecturer account is pending administrator verification.")
+
+    if subject_id is not None:
+        assigns = (
+            db.query(SubjectAssignment)
+            .filter(
+                SubjectAssignment.lecturer_id == lec.id,
+                SubjectAssignment.subject_id == subject_id,
+            )
+            .all()
+        )
+        if not assigns:
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied: You are not assigned to this subject.",
+            )
+        if section and section != "All":
+            allowed_secs = {a.section for a in assigns}
+            if section not in allowed_secs and "All" not in allowed_secs:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Access denied: You are not assigned to Section {section} for this subject.",
+                )
+
+    return lec
 

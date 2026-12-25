@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { LecturerService } from '../../services/api';
 import {
-  ClipboardCheck, Plus, Clock, CheckCircle2, Trash2, AlertCircle, BookOpen, Layers, X
+  ClipboardCheck, Plus, CheckCircle2, Trash2, AlertCircle, BookOpen, Layers, X, Users
 } from 'lucide-react';
 import CustomSelect from '../../components/CustomSelect';
 
@@ -13,25 +13,49 @@ const EMPTY_Q = () => ({
   option_d: '',
   correct_option: 'A',
   explanation: '',
-  marks: 2.0
+  marks: 2.0,
 });
+
+const CATEGORY_TABS = [
+  { value: 'All', label: 'All Learners', short: 'All' },
+  { value: 'Slow Learner', label: 'Slow Learner', short: 'Slow' },
+  { value: 'Average Learner', label: 'Average Learner', short: 'Average' },
+  { value: 'Fast Learner', label: 'Fast Learner', short: 'Fast' },
+];
+
+const CATEGORY_BADGE = {
+  'Fast Learner': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  'Average Learner': 'bg-amber-50 text-amber-700 border-amber-200',
+  'Slow Learner': 'bg-rose-50 text-rose-700 border-rose-200',
+  All: 'bg-pink-50 text-rose-700 border-pink-200',
+};
 
 export const LecturerTests = () => {
   const [tests, setTests] = useState([]);
   const [assignedSubjects, setAssignedSubjects] = useState([]);
   const [assignedSections, setAssignedSections] = useState(['All', 'A', 'B', 'C']);
+  const [categoryFilter, setCategoryFilter] = useState('Everything');
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+
   const [testForm, setTestForm] = useState({
     title: '',
     subject_id: '',
     section: 'All',
+    learner_category: 'All',
     duration_minutes: 20,
-    total_marks: 10,
     passing_marks: 5,
-    questions: [EMPTY_Q()]
+  });
+
+  // Separate question lists per learner category inside the test builder
+  const [questionsByCategory, setQuestionsByCategory] = useState({
+    All: [EMPTY_Q()],
+    'Slow Learner': [],
+    'Average Learner': [],
+    'Fast Learner': [],
   });
   const [message, setMessage] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     loadAll();
@@ -68,23 +92,42 @@ export const LecturerTests = () => {
     }
   };
 
-  const handleAddQuestion = () => {
-    setTestForm((prev) => ({
+  const activeCategory = testForm.learner_category || 'All';
+  const activeQuestions = questionsByCategory[activeCategory] || [];
+
+  const handleSelectBuilderCategory = (cat) => {
+    setTestForm((prev) => ({ ...prev, learner_category: cat }));
+    setQuestionsByCategory((prev) => ({
       ...prev,
-      questions: [...prev.questions, EMPTY_Q()]
+      [cat]: prev[cat]?.length ? prev[cat] : [EMPTY_Q()],
+    }));
+  };
+
+  const handleAddQuestion = () => {
+    setQuestionsByCategory((prev) => ({
+      ...prev,
+      [activeCategory]: [...(prev[activeCategory] || []), EMPTY_Q()],
     }));
   };
 
   const handleQuestionChange = (index, field, value) => {
-    const updated = [...testForm.questions];
-    updated[index][field] = value;
-    setTestForm({ ...testForm, questions: updated });
+    setQuestionsByCategory((prev) => {
+      const updated = [...(prev[activeCategory] || [])];
+      updated[index] = { ...updated[index], [field]: value };
+      return { ...prev, [activeCategory]: updated };
+    });
   };
 
   const handleRemoveQuestion = (index) => {
-    if (testForm.questions.length <= 1) return;
-    setTestForm({ ...testForm, questions: testForm.questions.filter((_, i) => i !== index) });
+    if (activeQuestions.length <= 1) return;
+    setQuestionsByCategory((prev) => ({
+      ...prev,
+      [activeCategory]: prev[activeCategory].filter((_, i) => i !== index),
+    }));
   };
+
+  const isQuestionValid = (q) =>
+    q.question_text.trim() && q.option_a.trim() && q.option_b.trim() && q.option_c.trim() && q.option_d.trim();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -92,27 +135,59 @@ export const LecturerTests = () => {
       setMessage({ type: 'error', text: 'Select one of your assigned subjects.' });
       return;
     }
+
+    // Collect every category tab that has filled questions (allows publishing Slow, Average, Fast with separate questions at once!)
+    const filledCategories = Object.entries(questionsByCategory)
+      .map(([cat, qs]) => [cat, (qs || []).filter(isQuestionValid)])
+      .filter(([, qs]) => qs.length > 0);
+
+    if (filledCategories.length === 0) {
+      setMessage({ type: 'error', text: 'Complete at least one MCQ question before publishing.' });
+      return;
+    }
+
     try {
-      const total = testForm.questions.reduce((acc, q) => acc + Number(q.marks || 2), 0);
-      await LecturerService.createTest({
-        ...testForm,
-        subject_id: Number(testForm.subject_id),
-        total_marks: total,
-      });
+      setSaving(true);
+      for (const [cat, qs] of filledCategories) {
+        const total = qs.reduce((acc, q) => acc + Number(q.marks || 2), 0);
+        const titleSuffix =
+          filledCategories.length > 1 && cat !== 'All' ? ` (${cat.replace(' Learner', '')})` : '';
+        await LecturerService.createTest({
+          title: `${testForm.title.trim()}${titleSuffix}`,
+          subject_id: Number(testForm.subject_id),
+          section: testForm.section,
+          learner_category: cat,
+          duration_minutes: Number(testForm.duration_minutes),
+          passing_marks: Math.min(Number(testForm.passing_marks), total),
+          total_marks: total,
+          questions: qs,
+        });
+      }
+
       setShowModal(false);
-      setMessage({ type: 'success', text: 'Subject-specific online MCQ test published successfully!' });
+      setMessage({
+        type: 'success',
+        text: `Published ${filledCategories.length} category-specific online MCQ test${filledCategories.length > 1 ? 's' : ''} successfully!`,
+      });
       await loadAll();
       setTestForm({
         title: '',
         subject_id: assignedSubjects[0]?.id || '',
         section: 'All',
+        learner_category: 'All',
         duration_minutes: 20,
-        total_marks: 10,
         passing_marks: 5,
-        questions: [EMPTY_Q()]
+      });
+      setQuestionsByCategory({
+        All: [EMPTY_Q()],
+        'Slow Learner': [],
+        'Average Learner': [],
+        'Fast Learner': [],
       });
     } catch (err) {
       setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to publish test.' });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -127,6 +202,11 @@ export const LecturerTests = () => {
     }
   };
 
+  const visibleTests = useMemo(() => {
+    if (categoryFilter === 'Everything') return tests;
+    return tests.filter((t) => (t.learner_category || 'All') === categoryFilter);
+  }, [tests, categoryFilter]);
+
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-2xl border border-pink-100 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -135,9 +215,9 @@ export const LecturerTests = () => {
             <ClipboardCheck className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Subject-Specific Online MCQ Tests</h2>
+            <h2 className="text-xl font-bold text-slate-900">Category-Wise Online MCQ Tests</h2>
             <p className="text-sm text-slate-500">
-              Create & manage syllabus-pure online quizzes strictly for your assigned subjects
+              Author syllabus-pure online quizzes for Slow, Average, Fast, or All learners with separate question banks
             </p>
           </div>
         </div>
@@ -148,8 +228,26 @@ export const LecturerTests = () => {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md hover:opacity-95"
         >
           <Plus className="w-4 h-4" />
-          <span>Create Subject Test</span>
+          <span>Create Category Test</span>
         </button>
+      </div>
+
+      {/* Category Filter Pills */}
+      <div className="flex flex-wrap gap-2">
+        {[{ value: 'Everything', label: 'All Published Tests' }, ...CATEGORY_TABS].map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            onClick={() => setCategoryFilter(tab.value)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all ${
+              categoryFilter === tab.value
+                ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white border-transparent shadow-sm'
+                : 'bg-white text-slate-600 border-pink-100 hover:border-pink-300'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {message && (
@@ -176,12 +274,21 @@ export const LecturerTests = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {tests.map((t) => (
+          {visibleTests.map((t) => (
             <div key={t.id} className="bg-white rounded-2xl border border-pink-100 p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-bold">
-                  {t.subject_code || 'VTU'}
-                </span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-bold">
+                    {t.subject_code || 'VTU'}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      CATEGORY_BADGE[t.learner_category || 'All'] || CATEGORY_BADGE.All
+                    }`}
+                  >
+                    {t.learner_category || 'All'}
+                  </span>
+                </div>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold text-slate-500">Sec {t.section}</span>
                   <button
@@ -227,7 +334,7 @@ export const LecturerTests = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-pink-100 pb-3">
-              <h3 className="text-lg font-bold text-slate-900">Create Subject-Specific MCQ Test</h3>
+              <h3 className="text-lg font-bold text-slate-900">Create Category-Wise MCQ Test</h3>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
@@ -298,10 +405,42 @@ export const LecturerTests = () => {
                 </div>
               </div>
 
-              <div className="space-y-3 pt-2">
+              {/* Learner Category Selector with Separate Questions per Category */}
+              <div className="p-3.5 rounded-2xl bg-pink-50/60 border border-pink-100 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-rose-600" />
+                    Learner Category &amp; Separate Question Bank
+                  </span>
+                  <span className="text-[10px] text-slate-500">Switch tabs to author distinct MCQs per category</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {CATEGORY_TABS.map((tab) => {
+                    const count = (questionsByCategory[tab.value] || []).filter(isQuestionValid).length;
+                    const isActive = activeCategory === tab.value;
+                    return (
+                      <button
+                        key={tab.value}
+                        type="button"
+                        onClick={() => handleSelectBuilderCategory(tab.value)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold border text-center transition-all ${
+                          isActive
+                            ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white border-transparent shadow-sm'
+                            : 'bg-white text-slate-700 border-pink-200 hover:border-pink-400'
+                        }`}
+                      >
+                        {tab.short}
+                        {count > 0 ? ` (${count})` : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-bold text-slate-800">
-                    Subject MCQ Questions ({testForm.questions.length})
+                    Questions for {activeCategory} ({activeQuestions.length})
                   </h4>
                   <button
                     type="button"
@@ -312,11 +451,13 @@ export const LecturerTests = () => {
                   </button>
                 </div>
 
-                {testForm.questions.map((q, idx) => (
+                {activeQuestions.map((q, idx) => (
                   <div key={idx} className="p-4 rounded-2xl bg-pink-50/40 border border-pink-100 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-rose-700">Question {idx + 1}</span>
-                      {testForm.questions.length > 1 && (
+                      <span className="text-xs font-bold text-rose-700">
+                        {activeCategory} • Question {idx + 1}
+                      </span>
+                      {activeQuestions.length > 1 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveQuestion(idx)}
@@ -328,7 +469,6 @@ export const LecturerTests = () => {
                     </div>
                     <input
                       type="text"
-                      required
                       placeholder="Enter subject-specific question..."
                       value={q.question_text}
                       onChange={(e) => handleQuestionChange(idx, 'question_text', e.target.value)}
@@ -339,7 +479,6 @@ export const LecturerTests = () => {
                         <input
                           key={opt}
                           type="text"
-                          required
                           placeholder={`Option ${opt.toUpperCase()}`}
                           value={q[`option_${opt}`]}
                           onChange={(e) => handleQuestionChange(idx, `option_${opt}`, e.target.value)}
@@ -385,9 +524,10 @@ export const LecturerTests = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-sm font-semibold shadow-md disabled:opacity-60"
                 >
-                  Publish Subject Test
+                  {saving ? 'Publishing...' : 'Publish Test(s)'}
                 </button>
               </div>
             </form>

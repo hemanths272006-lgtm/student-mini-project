@@ -278,6 +278,7 @@ class TestCreateRequest(BaseModel):
     title: str
     subject_id: int
     section: str = "All"
+    learner_category: Optional[str] = "All"
     duration_minutes: int = 20
     total_marks: float = 20.0
     passing_marks: float = 10.0
@@ -290,6 +291,7 @@ class TestUpdateRequest(BaseModel):
     title: Optional[str] = None
     subject_id: Optional[int] = None
     section: Optional[str] = None
+    learner_category: Optional[str] = None
     duration_minutes: Optional[int] = None
     total_marks: Optional[float] = None
     passing_marks: Optional[float] = None
@@ -403,4 +405,82 @@ class AttendanceBatchMarkRequest(BaseModel):
 
 class AttendanceSingleUpdateRequest(BaseModel):
     status: str  # "Present", "Absent", "On Duty"
+    remarks: Optional[str] = None
+
+
+# ====================================================
+# 8. PERSONALIZED STUDY TIMETABLES (SEPARATE FROM CLASS TIMETABLE)
+# ====================================================
+
+class StudyTimetableCreateRequest(BaseModel):
+    subject_id: int
+    section: str
+    learner_category: str  # "Slow Learner", "Average Learner", "Fast Learner"
+    day_of_week: str
+    time_slot: str
+    topic: str
+    activity: str
+    material_id: Optional[int] = None
+    material_url: Optional[str] = None
+
+
+# ====================================================
+# 9. CATEGORY-WISE ASSIGNMENTS & SUBMISSIONS
+# ====================================================
+
+class CategoryAssignmentCreateRequest(BaseModel):
+    title: str
+    subject_id: int
+    section: str = "All"
+    learner_category: str = "All"
+    questions: str
+    max_marks: float = 20.0
+    due_date: str  # YYYY-MM-DD or YYYY-MM-DDTHH:MM
+
+
+class AssignmentSubmissionCreateRequest(BaseModel):
+    submission_text: Optional[str] = None
+    file_url: Optional[str] = None
+    file_type: Optional[str] = None
+
+
+class AssignmentGradeRequest(BaseModel):
+    marks: float
+    remarks: Optional[str] = None
+
+
+class StudyTimetableUpdateRequest(BaseModel):
+    subject_id: Optional[int] = None
+    section: Optional[str] = None
+    learner_category: Optional[str] = None
+    day_of_week: Optional[str] = None
+    time_slot: Optional[str] = None
+    topic: Optional[str] = None
+    activity: Optional[str] = None
+    material_id: Optional[int] = None
+    material_url: Optional[str] = None
+
+
+# ====================================================
+# 9. CATEGORY-WISE ASSIGNMENTS & SUBMISSIONS
+# ====================================================
+
+class CategoryAssignmentCreateRequest(BaseModel):
+    title: str
+    subject_id: int
+    section: str = "All"
+    learner_category: str = "All"
+    questions: str
+    max_marks: float = 20.0
+    due_date: str  # YYYY-MM-DD or YYYY-MM-DDTHH:MM
+
+
+class AssignmentSubmissionCreateRequest(BaseModel):
+    submission_text: Optional[str] = None
+    file_url: Optional[str] = None
+    file_type: Optional[str] = None
+
+
+class AssignmentGradeRequest(BaseModel):
+    marks: float
     remarks: Optional[str] = None

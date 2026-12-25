@@ -169,9 +169,12 @@ export const StudentOnlineTests = () => {
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="bg-white p-5 rounded-2xl border border-pink-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-10">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-gradient-to-r from-pink-500 to-rose-500 text-white">
                 {activeTest.subject_code || 'VTU'}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-pink-50 text-rose-700 border border-pink-200">
+                {activeTest.learner_category || 'All'}
               </span>
               <span className="text-xs font-semibold text-rose-700">
                 {activeTest.subject_name} (Strictly Subject-Specific)
@@ -622,10 +625,15 @@ export const StudentOnlineTests = () => {
               className="bg-white rounded-2xl border border-pink-100 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4"
             >
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-bold">
-                    {t.subject_code || 'VTU'}
-                  </span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-bold">
+                      {t.subject_code || 'VTU'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-pink-50 text-rose-700 border border-pink-200 text-[10px] font-bold">
+                      {t.learner_category || 'All'}
+                    </span>
+                  </div>
                   <span className="text-[11px] font-semibold text-slate-500">
                     Section {t.section}
                   </span>

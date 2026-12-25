@@ -12,7 +12,7 @@ from models import (
     User, Lecturer, Student, Subject, SubjectAssignment, Mark, StudyMaterial
 )
 from auth import verify_token
-from analysis import classify_learner, compute_student_metrics
+from analysis import classify_learner, compute_student_metrics, get_student_subject_categories, normalize_learner_category
 from material_utils import (
     UPLOAD_DIR, resolve_upload_path, get_file_metadata,
     validate_material_file, build_resource_file_response
@@ -58,11 +58,11 @@ def get_authenticated_user(
 
 
 def _get_student_context(user: User, db: Session) -> Dict[str, Any]:
-    """Return student record, computed learner category, and enrolled subject IDs."""
+    """Return student record, per-subject learner categories, and enrolled subject IDs."""
     student = db.query(Student).filter(Student.user_id == user.id).first()
     if not student and user.email and "@" in user.email:
         prefix = user.email.split("@")[0].upper()
-        student = db.query(Student).filter(Student.usn == prefix).first()
+        student = db.query(Student).filter(Student.usn == prefix, Student.user_id == None).first()
     if not student:
         raise HTTPException(status_code=403, detail="Student academic profile is not linked to this account.")
 
@@ -79,13 +79,13 @@ def _get_student_context(user: User, db: Session) -> Dict[str, Any]:
     ]
     metrics = compute_student_metrics(marks_dicts, student.attendance)
     category = metrics["category"]
-    enrolled_sub_ids = {m.subject_id for m in marks_query}
-    if not enrolled_sub_ids:
-        enrolled_sub_ids = {s.id for s in db.query(Subject.id).all()}
+    subject_categories = get_student_subject_categories(student.id, db)
+    enrolled_sub_ids = {s.id for s in db.query(Subject.id).all()}
 
     return {
         "student": student,
         "category": category,
+        "subject_categories": subject_categories,
         "section": student.section,
         "enrolled_subject_ids": enrolled_sub_ids,
     }
@@ -139,10 +139,12 @@ def _check_access(user: User, mat: StudyMaterial, db: Session) -> None:
 
     if user.role == "student":
         ctx = _get_student_context(user, db)
-        allowed_cats = {ctx["category"], "All"}
+        sub_cat = ctx["subject_categories"].get(mat.subject_id, {}).get("category", "Average Learner")
+        allowed_cats = {sub_cat, "All"}
         allowed_secs = {ctx["section"], "All"}
+        mat_cat = normalize_learner_category(mat.learner_category, allow_all=True)
         if (
-            (mat.learner_category or "All") not in allowed_cats
+            mat_cat not in allowed_cats
             or (mat.section or "All") not in allowed_secs
             or mat.subject_id not in ctx["enrolled_subject_ids"]
         ):
@@ -201,14 +203,14 @@ def list_resources(
     student_category = None
     student_section = None
 
+    student_ctx = None
     if current_user.role == "student":
-        ctx = _get_student_context(current_user, db)
-        student_category = ctx["category"]
-        student_section = ctx["section"]
+        student_ctx = _get_student_context(current_user, db)
+        student_category = student_ctx["category"]
+        student_section = student_ctx["section"]
         query = query.filter(
-            StudyMaterial.learner_category.in_([student_category, "All"]),
             StudyMaterial.section.in_([student_section, "All"]),
-            StudyMaterial.subject_id.in_(ctx["enrolled_subject_ids"]),
+            StudyMaterial.subject_id.in_(student_ctx["enrolled_subject_ids"]),
         )
     elif current_user.role == "lecturer":
         ctx = _get_lecturer_context(current_user, db)
@@ -228,6 +230,13 @@ def list_resources(
         query = query.filter(StudyMaterial.material_type == material_type)
 
     rows = query.order_by(StudyMaterial.subject_id, StudyMaterial.module, StudyMaterial.created_at.desc()).all()
+    if current_user.role == "student" and student_ctx is not None:
+        sub_cats = student_ctx["subject_categories"]
+        rows = [
+            m for m in rows
+            if normalize_learner_category(m.learner_category, allow_all=True)
+            in (sub_cats.get(m.subject_id, {}).get("category", "Average Learner"), "All")
+        ]
     items = [serialize_resource(m) for m in rows]
 
     if search and search.strip():

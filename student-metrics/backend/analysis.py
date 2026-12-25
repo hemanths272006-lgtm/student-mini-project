@@ -21,6 +21,23 @@ ASSESSMENT_DEFAULTS = [
     {"name": "Test 4", "code": "T4", "order_num": 4},
 ]
 
+LEARNER_CATEGORIES = ("Slow Learner", "Average Learner", "Fast Learner")
+
+
+def normalize_learner_category(category: Optional[str], allow_all: bool = True) -> str:
+    """Normalize category strings ('Slow'/'Slow Learner', 'Average', 'Fast', 'All')."""
+    raw = (category or "").strip().lower()
+    if raw in ("slow", "slow learner", "slow_learner"):
+        return "Slow Learner"
+    if raw in ("average", "average learner", "average_learner", "avg"):
+        return "Average Learner"
+    if raw in ("fast", "fast learner", "fast_learner"):
+        return "Fast Learner"
+    if allow_all and raw in ("all", ""):
+        return "All"
+    return "All" if allow_all else "Average Learner"
+
+
 def classify_learner(average_score: float) -> str:
     """
     Classification rules:
@@ -34,6 +51,56 @@ def classify_learner(average_score: float) -> str:
         return "Average Learner"
     else:
         return "Slow Learner"
+
+
+def classify_subject_learner(scores: List[float]) -> str:
+    """
+    Compute category per student PER SUBJECT:
+    - If a student has no marks in a subject, return 'Average Learner'
+    - Fast >= 75%, Average 50% to <75%, Slow < 50%
+    """
+    if not scores:
+        return "Average Learner"
+    avg = sum(float(s) for s in scores) / len(scores)
+    return classify_learner(avg)
+
+
+def get_student_subject_categories(student_id: int, db) -> Dict[int, Dict[str, Any]]:
+    """Return per-subject average & learner category for all subjects for one student."""
+    from models import Subject, Mark
+
+    subjects = db.query(Subject).all()
+    marks = db.query(Mark.subject_id, Mark.score).filter(Mark.student_id == student_id).all()
+
+    scores_by_sub: Dict[int, List[float]] = {}
+    for m in marks:
+        scores_by_sub.setdefault(m.subject_id, []).append(float(m.score))
+
+    result: Dict[int, Dict[str, Any]] = {}
+    for sub in subjects:
+        scores = scores_by_sub.get(sub.id, [])
+        avg = round(sum(scores) / len(scores), 2) if scores else None
+        result[sub.id] = {
+            "subject_id": sub.id,
+            "subject_name": sub.name,
+            "subject_code": sub.code,
+            "average": avg,
+            "category": classify_subject_learner(scores),
+            "has_marks": bool(scores),
+        }
+    return result
+
+
+def get_student_category_for_subject(student_id: int, subject_id: int, db) -> str:
+    """Compute a student's category for a single subject (defaults to Average Learner if no marks)."""
+    from models import Mark
+
+    rows = db.query(Mark.score).filter(
+        Mark.student_id == student_id,
+        Mark.subject_id == subject_id
+    ).all()
+    scores = [float(r.score) for r in rows]
+    return classify_subject_learner(scores)
 
 def calculate_learning_trend(test_averages: Dict[str, float]) -> str:
     """

@@ -103,6 +103,11 @@ export const AuthService = {
     return res.data;
   },
 
+  getDemoStatus: async () => {
+    const res = await api.get('/auth/demo-status');
+    return res.data;
+  },
+
   demoLogin: async (role, email, usn) => {
     const res = await api.post('/auth/demo-login', { role, email, usn });
     return res.data;
@@ -418,6 +423,51 @@ export const LecturerService = {
     return res.data;
   },
 
+  getStudyTimetables: async (params = {}) => {
+    const res = await api.get('/lecturer/study-timetables', { params });
+    return res.data;
+  },
+
+  createStudyTimetable: async (data) => {
+    const res = await api.post('/lecturer/study-timetables', data);
+    return res.data;
+  },
+
+  updateStudyTimetable: async (id, data) => {
+    const res = await api.put(`/lecturer/study-timetables/${id}`, data);
+    return res.data;
+  },
+
+  deleteStudyTimetable: async (id) => {
+    const res = await api.delete(`/lecturer/study-timetables/${id}`);
+    return res.data;
+  },
+
+  getAssignments: async (params = {}) => {
+    const res = await api.get('/lecturer/assignments', { params });
+    return res.data;
+  },
+
+  createAssignment: async (data) => {
+    const res = await api.post('/lecturer/assignments', data);
+    return res.data;
+  },
+
+  deleteAssignment: async (id) => {
+    const res = await api.delete(`/lecturer/assignments/${id}`);
+    return res.data;
+  },
+
+  getAssignmentSubmissions: async (assignmentId) => {
+    const res = await api.get(`/lecturer/assignments/${assignmentId}/submissions`);
+    return res.data;
+  },
+
+  gradeAssignmentSubmission: async (submissionId, data) => {
+    const res = await api.put(`/lecturer/assignments/submissions/${submissionId}/grade`, data);
+    return res.data;
+  },
+
   getAttendanceRoster: async (params = {}) => {
     const res = await api.get('/lecturer/attendance/roster', { params });
     return res.data;
@@ -495,6 +545,21 @@ export const StudentPortalService = {
 
   getTimetable: async () => {
     const res = await api.get('/student/timetable');
+    return res.data;
+  },
+
+  getStudyTimetables: async (params = {}) => {
+    const res = await api.get('/student/study-timetables', { params });
+    return res.data;
+  },
+
+  getAssignments: async (params = {}) => {
+    const res = await api.get('/student/assignments', { params });
+    return res.data;
+  },
+
+  submitAssignment: async (assignmentId, data) => {
+    const res = await api.post(`/student/assignments/${assignmentId}/submit`, data);
     return res.data;
   },
 

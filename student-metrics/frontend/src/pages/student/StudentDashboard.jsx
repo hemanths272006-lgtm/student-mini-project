@@ -339,6 +339,57 @@ export const StudentDashboard = () => {
         </div>
       </div>
 
+      {/* Subject-Wise Learner Categories */}
+      {student.marks_matrix?.length > 0 && (
+        <div className="bg-white/95 p-6 rounded-2xl border border-pink-100 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 className="font-bold text-slate-800 text-base">Subject-Wise Learner Categories</h3>
+              <p className="text-xs text-slate-500">
+                Fast (&ge;75%), Average (50%&ndash;74.9%, default if ungraded), and Slow (&lt;50%) calculated per subject
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/student/study-timetable')}
+              className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+            >
+              Personalized Study Timetable &rarr;
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {student.marks_matrix.map((sub) => {
+              const cat = sub.subject_category || 'Average Learner';
+              const badgeCls =
+                cat === 'Fast Learner'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : cat === 'Average Learner'
+                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                  : 'bg-rose-50 text-rose-700 border-rose-200';
+              return (
+                <div
+                  key={sub.subject_id}
+                  className="p-3.5 rounded-xl bg-gradient-to-br from-white to-pink-50/60 border border-pink-100 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 block">
+                      {sub.subject_code || 'VTU'}
+                    </span>
+                    <p className="text-xs font-bold text-slate-900 truncate">{sub.subject_name}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {sub.has_marks ? `Avg: ${sub.subject_average}%` : 'No marks yet (default Average)'}
+                    </p>
+                  </div>
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${badgeCls}`}>
+                    {cat.replace(' Learner', '')}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Bottom Row: Weekly Section Timetable */}
       <div className="bg-white/95 p-6 rounded-2xl border border-pink-100 shadow-sm">
         <div className="flex items-center justify-between mb-4">

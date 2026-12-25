@@ -34,16 +34,20 @@ import { LecturerMarks } from './pages/lecturer/LecturerMarks';
 import { LecturerProofs } from './pages/lecturer/LecturerProofs';
 import { LecturerMaterials } from './pages/lecturer/LecturerMaterials';
 import { LecturerTests } from './pages/lecturer/LecturerTests';
+import { LecturerAssignments } from './pages/lecturer/LecturerAssignments';
 import { LecturerTimetable } from './pages/lecturer/LecturerTimetable';
+import { LecturerStudyTimetable } from './pages/lecturer/LecturerStudyTimetable';
 import { LecturerAttendance } from './pages/lecturer/LecturerAttendance';
 
 // Student Pages
 import { StudentDashboard } from './pages/student/StudentDashboard';
 import { StudentOnlineTests } from './pages/student/StudentOnlineTests';
+import { StudentAssignments } from './pages/student/StudentAssignments';
 import { StudentStudyProofs } from './pages/student/StudentStudyProofs';
 import { StudentMaterials } from './pages/student/StudentMaterials';
 import { StudentQuestionPapers } from './pages/student/StudentQuestionPapers';
 import { StudentTimetable } from './pages/student/StudentTimetable';
+import { StudentStudyTimetable } from './pages/student/StudentStudyTimetable';
 import { StudentAttendance } from './pages/student/StudentAttendance';
 import { StudentReportCard } from './pages/student/StudentReportCard';
 
@@ -146,7 +150,9 @@ export default function App() {
             <Route path="proofs" element={<LecturerProofs />} />
             <Route path="materials" element={<LecturerMaterials />} />
             <Route path="tests" element={<LecturerTests />} />
+            <Route path="assignments" element={<LecturerAssignments />} />
             <Route path="timetable" element={<LecturerTimetable />} />
+            <Route path="study-timetable" element={<LecturerStudyTimetable />} />
             <Route path="attendance" element={<LecturerAttendance />} />
           </Route>
 
@@ -161,10 +167,12 @@ export default function App() {
           >
             <Route index element={<StudentDashboard />} />
             <Route path="tests" element={<StudentOnlineTests />} />
+            <Route path="assignments" element={<StudentAssignments />} />
             <Route path="proofs" element={<StudentStudyProofs />} />
             <Route path="materials" element={<StudentMaterials />} />
             <Route path="question-papers" element={<StudentQuestionPapers />} />
             <Route path="timetable" element={<StudentTimetable />} />
+            <Route path="study-timetable" element={<StudentStudyTimetable />} />
             <Route path="attendance" element={<StudentAttendance />} />
             <Route path="report-card" element={<StudentReportCard />} />
           </Route>

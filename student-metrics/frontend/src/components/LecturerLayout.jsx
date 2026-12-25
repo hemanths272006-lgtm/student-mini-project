@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
-  LayoutDashboard, Users2, FileCheck2, FileSpreadsheet,
-  BookOpen, ClipboardCheck, LogOut, UserCheck, School, CalendarDays, ClipboardList, Menu, X
+  LayoutDashboard, Users2, FileCheck2, FileSpreadsheet, FileText,
+  BookOpen, ClipboardCheck, LogOut, UserCheck, School, CalendarDays, CalendarClock, ClipboardList, Menu, X
 } from 'lucide-react';
 import ProfileDropdown from './ProfileDropdown';
 
@@ -21,7 +21,9 @@ export const LecturerLayout = () => {
     { to: '/lecturer', label: 'Faculty Dashboard', icon: LayoutDashboard, end: true },
     { to: '/lecturer/attendance', label: 'Student Attendance', icon: ClipboardList },
     { to: '/lecturer/timetable', label: 'My Timetable', icon: CalendarDays },
+    { to: '/lecturer/study-timetable', label: 'Study Timetables', icon: CalendarClock },
     { to: '/lecturer/tests', label: 'Online MCQ Tests', icon: ClipboardCheck },
+    { to: '/lecturer/assignments', label: 'Assignments', icon: FileText },
     { to: '/lecturer/materials', label: 'Study Materials', icon: BookOpen },
     { to: '/lecturer/proofs', label: 'Verify Study Proofs', icon: FileCheck2 },
     { to: '/lecturer/classification', label: 'Learner Analytics', icon: Users2 },

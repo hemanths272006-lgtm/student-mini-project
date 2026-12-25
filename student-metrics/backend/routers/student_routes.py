@@ -7,16 +7,18 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import (
     User, Student, Subject, Assessment, Mark, StudyProof, Doubt, DoubtReply,
-    StudyMaterial, PreviousYearPaper, Timetable, OnlineTest, TestQuestion,
-    StudentTestAttempt, AttendanceRecord, Notification, ActivityLog
+    StudyMaterial, PreviousYearPaper, Timetable, StudyTimetable, CategoryAssignment, AssignmentSubmission,
+    OnlineTest, TestQuestion, StudentTestAttempt, AttendanceRecord, Notification, ActivityLog
 )
 from schemas import (
-    StudyProofCreate, StudyProofUpdateRequest, DoubtCreateRequest, DoubtReplyRequest, TestSubmitRequest
+    StudyProofCreate, StudyProofUpdateRequest, DoubtCreateRequest, DoubtReplyRequest,
+    TestSubmitRequest, AssignmentSubmissionCreateRequest
 )
 from auth import require_roles, get_current_user
 from analysis import (
     classify_learner, calculate_learning_trend, compute_student_metrics,
-    generate_improvement_suggestions
+    generate_improvement_suggestions, get_student_subject_categories,
+    get_student_category_for_subject, normalize_learner_category
 )
 from material_utils import get_file_metadata
 
@@ -33,11 +35,10 @@ def get_student_for_user(current_user: User, db: Session) -> Student:
     if student:
         return student
 
-    # 2. Match USN from email prefix (e.g., 1MS21CS001@college.edu -> 1MS21CS001)
+    # 2. Match USN from email prefix ONLY if unassigned (prevents email-prefix hijack of linked students)
     email_prefix = current_user.email.split("@")[0].upper()
-    student = db.query(Student).filter(Student.usn == email_prefix).first()
+    student = db.query(Student).filter(Student.usn == email_prefix, Student.user_id == None).first()
     if student:
-        # Link user_id for future queries
         student.user_id = current_user.id
         db.commit()
         return student
@@ -74,19 +75,23 @@ def compute_student_full_profile(student: Student, db: Session) -> Dict[str, Any
     ]
     metrics = compute_student_metrics(marks_list, student.attendance)
 
-    # Detailed marks matrix structured by subject
+    # Detailed marks matrix structured by subject (with PER-SUBJECT category)
     subjects = db.query(Subject).all()
     assessments = db.query(Assessment).order_by(Assessment.order_num).all()
-    
+    subject_categories = get_student_subject_categories(student.id, db)
+
     marks_lookup = {(m.subject_name, m.assessment_name): m.score for m in marks_records}
     marks_matrix = []
     for sub in subjects:
+        sub_cat_info = subject_categories.get(sub.id, {})
         sub_row = {
             "subject_id": sub.id,
             "subject_name": sub.name,
             "subject_code": sub.code,
             "tests": {},
-            "subject_average": metrics["subject_averages"].get(sub.name, 0.0)
+            "subject_average": metrics["subject_averages"].get(sub.name, 0.0),
+            "subject_category": sub_cat_info.get("category", "Average Learner"),
+            "has_marks": sub_cat_info.get("has_marks", False),
         }
         for ass in assessments:
             sub_row["tests"][ass.name] = marks_lookup.get((sub.name, ass.name), 0.0)
@@ -102,6 +107,7 @@ def compute_student_full_profile(student: Student, db: Session) -> Dict[str, Any
         "attendance": student.attendance,
         "overall_average": metrics["overall_average"],
         "category": metrics["category"],
+        "subject_categories": subject_categories,
         "trend": metrics["trend"],
         "highest_subject": metrics["highest_subject"],
         "highest_score": metrics["highest_score"],
@@ -125,11 +131,17 @@ def get_student_dashboard(
     student = get_student_for_user(current_user, db)
     profile = compute_student_full_profile(student, db)
 
-    # Available Online Tests
-    tests_query = db.query(OnlineTest).filter(
+    # Available Online Tests (strictly filtered by section & PER-SUBJECT learner category)
+    subject_categories = profile.get("subject_categories", {})
+    raw_tests = db.query(OnlineTest).filter(
         OnlineTest.is_active == True,
         OnlineTest.section.in_(["All", student.section])
     ).all()
+    tests_query = [
+        t for t in raw_tests
+        if normalize_learner_category(getattr(t, "learner_category", "All"), allow_all=True)
+        in (subject_categories.get(t.subject_id, {}).get("category", "Average Learner"), "All")
+    ]
 
     attempts = db.query(StudentTestAttempt).filter(StudentTestAttempt.student_id == student.id).all()
     attempts_by_test = {att.test_id: att for att in attempts}
@@ -141,6 +153,7 @@ def get_student_dashboard(
             "id": t.id,
             "title": t.title,
             "subject_name": t.subject.name if t.subject else "General",
+            "learner_category": normalize_learner_category(getattr(t, "learner_category", "All"), allow_all=True),
             "duration_minutes": t.duration_minutes,
             "total_marks": t.total_marks,
             "passing_marks": t.passing_marks,
@@ -191,17 +204,23 @@ def get_student_dashboard(
         ]
     }
 
-    # Recommended Materials based on category (General + Student's Learner Category)
-    student_cat = profile["category"]
-    enrolled_subject_ids = list({m["subject_id"] for m in marks_list} if "marks_list" in locals() else set())
-    if not enrolled_subject_ids:
-        enrolled_subject_ids = [s.id for s in db.query(Subject.id).all()]
-    rec_materials = db.query(StudyMaterial).filter(
-        StudyMaterial.learner_category.in_([student_cat, "All"]),
+    # Recommended Materials filtered per-subject by the student's PER-SUBJECT category (+ All)
+    subject_categories = profile.get("subject_categories", {})
+    enrolled_subject_ids = [s.id for s in db.query(Subject.id).all()]
+    candidate_materials = db.query(StudyMaterial).filter(
         StudyMaterial.section.in_([student.section, "All"]),
         StudyMaterial.subject_id.in_(enrolled_subject_ids),
         StudyMaterial.is_available == True,
-    ).order_by(StudyMaterial.created_at.desc()).limit(6).all()
+    ).order_by(StudyMaterial.created_at.desc()).all()
+
+    rec_materials = []
+    for m in candidate_materials:
+        sub_cat = subject_categories.get(m.subject_id, {}).get("category", "Average Learner")
+        mat_cat = normalize_learner_category(m.learner_category, allow_all=True)
+        if mat_cat in (sub_cat, "All"):
+            rec_materials.append(m)
+            if len(rec_materials) >= 6:
+                break
 
     materials_list = [
         {
@@ -306,6 +325,19 @@ def get_student_dashboard(
 # 2. ONLINE TESTS & ATTEMPTS
 # ====================================================
 
+def _check_student_test_access(test: OnlineTest, student: Student, db: Session):
+    if not test.is_active or test.section not in ["All", student.section]:
+        raise HTTPException(status_code=403, detail="You do not have access to this test for your section.")
+    test_cat = normalize_learner_category(getattr(test, "learner_category", "All"), allow_all=True)
+    if test_cat != "All":
+        stu_sub_cat = get_student_category_for_subject(student.id, test.subject_id, db)
+        if stu_sub_cat != test_cat:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Access denied: this test is assigned to {test_cat} in this subject (your category is {stu_sub_cat})."
+            )
+
+
 @router.get("/tests")
 def get_student_tests(
     subject_id: Optional[int] = Query(None),
@@ -313,6 +345,7 @@ def get_student_tests(
     db: Session = Depends(get_db)
 ):
     student = get_student_for_user(current_user, db)
+    subject_categories = get_student_subject_categories(student.id, db)
     query = db.query(OnlineTest).filter(
         OnlineTest.is_active == True,
         OnlineTest.section.in_(["All", student.section])
@@ -320,7 +353,12 @@ def get_student_tests(
     if subject_id:
         query = query.filter(OnlineTest.subject_id == subject_id)
 
-    tests = query.order_by(OnlineTest.created_at.desc()).all()
+    all_tests = query.order_by(OnlineTest.created_at.desc()).all()
+    tests = [
+        t for t in all_tests
+        if normalize_learner_category(getattr(t, "learner_category", "All"), allow_all=True)
+        in (subject_categories.get(t.subject_id, {}).get("category", "Average Learner"), "All")
+    ]
 
     attempts = (
         db.query(StudentTestAttempt)
@@ -344,6 +382,7 @@ def get_student_tests(
             "subject_name": t.subject.name if t.subject else "General",
             "subject_code": t.subject.code if t.subject else "",
             "section": t.section,
+            "learner_category": normalize_learner_category(getattr(t, "learner_category", "All"), allow_all=True),
             "duration_minutes": t.duration_minutes,
             "total_marks": t.total_marks,
             "passing_marks": t.passing_marks,
@@ -433,8 +472,7 @@ def get_test_for_taking(
     test = db.query(OnlineTest).filter(OnlineTest.id == test_id).first()
     if not test:
         raise HTTPException(status_code=404, detail="Test not found.")
-    if not test.is_active or test.section not in ["All", student.section]:
-        raise HTTPException(status_code=403, detail="You do not have access to this test for your section.")
+    _check_student_test_access(test, student, db)
 
     # Check if student already attempted
     attempts_count = db.query(StudentTestAttempt).filter(
@@ -462,6 +500,7 @@ def get_test_for_taking(
         "subject_name": test.subject.name if test.subject else "General",
         "subject_code": test.subject.code if test.subject else "",
         "section": test.section,
+        "learner_category": normalize_learner_category(getattr(test, "learner_category", "All"), allow_all=True),
         "duration_minutes": test.duration_minutes,
         "total_marks": test.total_marks,
         "passing_marks": test.passing_marks,
@@ -481,8 +520,7 @@ def submit_test_attempt(
     test = db.query(OnlineTest).filter(OnlineTest.id == test_id).first()
     if not test:
         raise HTTPException(status_code=404, detail="Test not found.")
-    if not test.is_active or test.section not in ["All", student.section]:
-        raise HTTPException(status_code=403, detail="Access denied: test does not belong to your section.")
+    _check_student_test_access(test, student, db)
 
     # Auto-grade
     earned_score = 0.0
@@ -573,8 +611,7 @@ def get_test_results(
     test = db.query(OnlineTest).filter(OnlineTest.id == test_id).first()
     if not test:
         raise HTTPException(status_code=404, detail="Test not found.")
-    if test.section not in ["All", student.section]:
-        raise HTTPException(status_code=403, detail="Access denied for this section's test.")
+    _check_student_test_access(test, student, db)
 
     attempts = (
         db.query(StudentTestAttempt)
@@ -799,23 +836,18 @@ def get_student_materials(
 
     query = db.query(StudyMaterial)
 
-    # Strictly enforce backend learner-category, section & enrolled subject restrictions for students
-    student_cat = profile["category"]
+    # Strictly enforce backend PER-SUBJECT learner-category, section & subject restrictions for students
+    subject_categories = profile.get("subject_categories", {})
     enrolled_subject_ids = [s.id for s in db.query(Subject.id).all()]
     if current_user.role == "student":
         query = query.filter(
-            StudyMaterial.learner_category.in_([student_cat, "All"]),
             StudyMaterial.section.in_([student.section, "All"]),
             StudyMaterial.subject_id.in_(enrolled_subject_ids),
         )
-        if category and category in (student_cat, "All"):
-            query = query.filter(StudyMaterial.learner_category == category)
     else:
         if not all_levels:
-            target_cat = category or student_cat
-            query = query.filter(StudyMaterial.learner_category.in_([target_cat, "All"]))
             query = query.filter(StudyMaterial.section.in_([student.section, "All"]))
-        elif category:
+        if category:
             query = query.filter(StudyMaterial.learner_category == category)
 
     if subject_id:
@@ -823,10 +855,29 @@ def get_student_materials(
     if module and module != "All":
         query = query.filter(StudyMaterial.module == module)
 
-    materials = query.order_by(StudyMaterial.subject_id, StudyMaterial.module, StudyMaterial.created_at.desc()).all()
+    raw_materials = query.order_by(StudyMaterial.subject_id, StudyMaterial.module, StudyMaterial.created_at.desc()).all()
+    if current_user.role == "student":
+        materials = []
+        for m in raw_materials:
+            sub_cat = subject_categories.get(m.subject_id, {}).get("category", "Average Learner")
+            mat_cat = normalize_learner_category(m.learner_category, allow_all=True)
+            if mat_cat not in (sub_cat, "All"):
+                continue
+            if category and normalize_learner_category(category, allow_all=True) != mat_cat:
+                continue
+            materials.append(m)
+    elif not all_levels and not category:
+        materials = [
+            m for m in raw_materials
+            if normalize_learner_category(m.learner_category, allow_all=True)
+            in (subject_categories.get(m.subject_id, {}).get("category", "Average Learner"), "All")
+        ]
+    else:
+        materials = raw_materials
 
     return {
         "student_category": profile["category"],
+        "subject_categories": subject_categories,
         "student_section": student.section,
         "materials": [
             {
@@ -1134,6 +1185,202 @@ def reply_to_doubt(
     db.commit()
 
     return {"success": True, "message": "Reply added successfully."}
+
+
+# ====================================================
+# 8. PERSONALIZED STUDY TIMETABLES (PER SUBJECT CATEGORY)
+# ====================================================
+
+@router.get("/study-timetables")
+def get_student_study_timetables(
+    subject_id: Optional[int] = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    student = get_student_for_user(current_user, db)
+    subject_categories = get_student_subject_categories(student.id, db)
+
+    query = db.query(StudyTimetable).filter(StudyTimetable.section == student.section)
+    if subject_id:
+        query = query.filter(StudyTimetable.subject_id == subject_id)
+
+    raw_entries = query.order_by(StudyTimetable.subject_id, StudyTimetable.day_of_week, StudyTimetable.id).all()
+
+    DAY_ORDER = {d: i for i, d in enumerate(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])}
+    filtered_entries = []
+    for e in raw_entries:
+        student_sub_cat = subject_categories.get(e.subject_id, {}).get("category", "Average Learner")
+        if normalize_learner_category(e.learner_category, allow_all=False) == student_sub_cat:
+            mat = e.material
+            filtered_entries.append({
+                "id": e.id,
+                "subject_id": e.subject_id,
+                "subject_name": e.subject.name if e.subject else "",
+                "subject_code": e.subject.code if e.subject else "",
+                "section": e.section,
+                "learner_category": e.learner_category,
+                "day_of_week": e.day_of_week,
+                "time_slot": e.time_slot,
+                "topic": e.topic,
+                "activity": e.activity,
+                "material_id": e.material_id,
+                "material_title": mat.title if mat else None,
+                "material_url": e.material_url,
+                "lecturer_name": e.lecturer.user.name if e.lecturer and e.lecturer.user else "Faculty",
+            })
+
+    filtered_entries.sort(key=lambda x: (DAY_ORDER.get(x["day_of_week"], 99), x["subject_code"], x["id"]))
+    return {
+        "student": {"name": student.name, "usn": student.usn, "section": student.section},
+        "subject_categories": subject_categories,
+        "entries": filtered_entries,
+    }
+
+
+# ====================================================
+# 9. CATEGORY-WISE ASSIGNMENTS & SUBMISSIONS
+# ====================================================
+
+def _check_student_assignment_access(item: CategoryAssignment, student: Student, db: Session):
+    if item.section not in ("All", student.section):
+        raise HTTPException(status_code=403, detail="Access denied: assignment does not belong to your section.")
+    item_cat = normalize_learner_category(item.learner_category, allow_all=True)
+    if item_cat != "All":
+        stu_sub_cat = get_student_category_for_subject(student.id, item.subject_id, db)
+        if stu_sub_cat != item_cat:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Access denied: this assignment is for {item_cat} learners in this subject."
+            )
+
+
+@router.get("/assignments")
+def get_student_assignments(
+    subject_id: Optional[int] = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    student = get_student_for_user(current_user, db)
+    subject_categories = get_student_subject_categories(student.id, db)
+
+    query = db.query(CategoryAssignment).filter(CategoryAssignment.section.in_(["All", student.section]))
+    if subject_id:
+        query = query.filter(CategoryAssignment.subject_id == subject_id)
+
+    all_items = query.order_by(CategoryAssignment.due_date.asc()).all()
+    subs = db.query(AssignmentSubmission).filter(AssignmentSubmission.student_id == student.id).all()
+    sub_by_assign = {s.assignment_id: s for s in subs}
+
+    now = datetime.utcnow()
+    visible = []
+    for a in all_items:
+        stu_sub_cat = subject_categories.get(a.subject_id, {}).get("category", "Average Learner")
+        item_cat = normalize_learner_category(a.learner_category, allow_all=True)
+        if item_cat not in (stu_sub_cat, "All"):
+            continue
+        sub = sub_by_assign.get(a.id)
+        visible.append({
+            "id": a.id,
+            "title": a.title,
+            "subject_id": a.subject_id,
+            "subject_name": a.subject.name if a.subject else "",
+            "subject_code": a.subject.code if a.subject else "",
+            "section": a.section,
+            "learner_category": item_cat,
+            "questions": a.questions,
+            "max_marks": a.max_marks,
+            "due_date": a.due_date.isoformat() if a.due_date else None,
+            "is_past_due": bool(a.due_date and now > a.due_date),
+            "lecturer_name": a.lecturer.user.name if a.lecturer and a.lecturer.user else "Faculty",
+            "submission": {
+                "id": sub.id,
+                "submission_text": sub.submission_text,
+                "file_url": sub.file_url,
+                "file_type": sub.file_type,
+                "marks": sub.marks,
+                "remarks": sub.remarks,
+                "status": sub.status,
+                "submitted_at": sub.submitted_at.isoformat() if sub.submitted_at else None,
+                "graded_at": sub.graded_at.isoformat() if sub.graded_at else None,
+            } if sub else None,
+        })
+
+    return {
+        "student": {"name": student.name, "usn": student.usn, "section": student.section},
+        "subject_categories": subject_categories,
+        "assignments": visible,
+    }
+
+
+@router.post("/assignments/{assignment_id}/submit")
+def submit_student_assignment(
+    assignment_id: int,
+    payload: AssignmentSubmissionCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    student = get_student_for_user(current_user, db)
+    item = db.query(CategoryAssignment).filter(CategoryAssignment.id == assignment_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Assignment not found.")
+
+    _check_student_assignment_access(item, student, db)
+
+    if item.due_date and datetime.utcnow() > item.due_date:
+        raise HTTPException(status_code=400, detail="Submission deadline has passed for this assignment.")
+
+    clean_text = (payload.submission_text or "").strip() or None
+    clean_file = (payload.file_url or "").strip() or None
+    if not clean_text and not clean_file:
+        raise HTTPException(status_code=400, detail="Provide text answers or upload a PDF/image file.")
+
+    sub = (
+        db.query(AssignmentSubmission)
+        .filter(
+            AssignmentSubmission.assignment_id == assignment_id,
+            AssignmentSubmission.student_id == student.id,
+        )
+        .first()
+    )
+    if sub and sub.status == "Graded":
+        raise HTTPException(status_code=400, detail="Graded assignment submissions cannot be modified.")
+
+    if sub:
+        sub.submission_text = clean_text
+        sub.file_url = clean_file
+        sub.file_type = payload.file_type or sub.file_type
+        sub.updated_at = datetime.utcnow()
+        sub.submitted_at = datetime.utcnow()
+    else:
+        sub = AssignmentSubmission(
+            assignment_id=assignment_id,
+            student_id=student.id,
+            submission_text=clean_text,
+            file_url=clean_file,
+            file_type=payload.file_type,
+            status="Submitted",
+            submitted_at=datetime.utcnow(),
+        )
+        db.add(sub)
+
+    db.add(ActivityLog(
+        user_id=current_user.id,
+        user_name=current_user.name,
+        action="Submitted Assignment",
+        details=f"Submitted work for '{item.title}'"
+    ))
+    db.commit()
+    db.refresh(sub)
+
+    return {
+        "success": True,
+        "message": "Assignment submitted successfully.",
+        "submission": {
+            "id": sub.id,
+            "status": sub.status,
+            "submitted_at": sub.submitted_at.isoformat(),
+        }
+    }
 
 # ====================================================
 # 7. PRIVATE OFFICIAL REPORT CARD

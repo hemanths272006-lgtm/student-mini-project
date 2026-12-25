@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
-  LayoutDashboard, ClipboardList, UploadCloud, BookOpenCheck, FileArchive,
-  CalendarDays, Award, LogOut, GraduationCap, School, UserCheck, Menu, X
+  LayoutDashboard, ClipboardList, UploadCloud, BookOpenCheck, FileArchive, FileText,
+  CalendarDays, CalendarClock, Award, LogOut, GraduationCap, School, UserCheck, Menu, X
 } from 'lucide-react';
 import ProfileDropdown from './ProfileDropdown';
 
@@ -21,7 +21,9 @@ export const StudentLayout = () => {
     { to: '/student', label: 'My Dashboard', icon: LayoutDashboard, end: true },
     { to: '/student/attendance', label: 'My Attendance', icon: UserCheck },
     { to: '/student/timetable', label: 'Weekly Timetable', icon: CalendarDays },
+    { to: '/student/study-timetable', label: 'Study Timetable', icon: CalendarClock },
     { to: '/student/tests', label: 'Online MCQ Tests', icon: ClipboardList },
+    { to: '/student/assignments', label: 'Assignments', icon: FileText },
     { to: '/student/materials', label: 'Study Materials', icon: BookOpenCheck },
     { to: '/student/proofs', label: 'Study Proof Upload', icon: UploadCloud },
     { to: '/student/question-papers', label: 'Question Papers', icon: FileArchive },

@@ -9,17 +9,19 @@ from cache import cache
 from models import (
     User, Lecturer, SubjectAssignment, Student, Subject, Assessment, Mark,
     StudyProof, Doubt, DoubtReply, StudyMaterial, OnlineTest, TestQuestion,
-    StudentTestAttempt, Timetable, AttendanceRecord, Notification, ActivityLog
+    StudentTestAttempt, Timetable, StudyTimetable, CategoryAssignment, AssignmentSubmission,
+    AttendanceRecord, Notification, ActivityLog
 )
 from schemas import (
     StudyProofVerifyRequest, DoubtReplyRequest, StudyMaterialCreateRequest,
     StudyMaterialUpdateRequest, TestCreateRequest, TestUpdateRequest, MarkItem,
-    AttendanceBatchMarkRequest
+    AttendanceBatchMarkRequest, StudyTimetableCreateRequest, StudyTimetableUpdateRequest,
+    CategoryAssignmentCreateRequest, AssignmentGradeRequest
 )
-from auth import require_roles, get_current_user
+from auth import require_roles, get_current_user, verify_lecturer_assignment
 from analysis import (
-    classify_learner, calculate_learning_trend, compute_student_metrics,
-    batch_compute_students_metrics
+    LEARNER_CATEGORIES, classify_learner, calculate_learning_trend, compute_student_metrics,
+    batch_compute_students_metrics, normalize_learner_category
 )
 from material_utils import get_file_metadata
 
@@ -423,19 +425,12 @@ def verify_study_proof(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    lec = get_lecturer_profile(current_user, db)
     proof = db.query(StudyProof).filter(StudyProof.id == id).first()
     if not proof:
         raise HTTPException(status_code=404, detail="Study proof not found.")
 
-    if current_user.role != "admin":
-        allowed = db.query(SubjectAssignment).filter(
-            SubjectAssignment.lecturer_id == lec.id,
-            SubjectAssignment.subject_id == proof.subject_id,
-            SubjectAssignment.section == (proof.student.section if proof.student else "")
-        ).first()
-        if not allowed:
-            raise HTTPException(status_code=403, detail="You are not assigned to verify proofs for this subject/section.")
+    stu_section = proof.student.section if proof.student else None
+    lec = verify_lecturer_assignment(current_user, db, subject_id=proof.subject_id, section=stu_section)
 
     normalized_status = req.status.strip()
     if normalized_status == "Approved":
@@ -707,6 +702,7 @@ def get_lecturer_tests(
             "subject_name": t.subject.name if t.subject else "",
             "subject_code": t.subject.code if t.subject else "",
             "section": t.section,
+            "learner_category": normalize_learner_category(getattr(t, "learner_category", "All"), allow_all=True),
             "duration_minutes": t.duration_minutes,
             "total_marks": t.total_marks,
             "passing_marks": t.passing_marks,
@@ -724,20 +720,21 @@ def create_online_test(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    lec = get_lecturer_profile(current_user, db)
     if not data.questions:
         raise HTTPException(status_code=400, detail="Add at least one MCQ question to publish a test.")
 
-    if current_user.role != "admin":
-        assigned_sub_ids = {a.subject_id for a in db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()}
-        if data.subject_id not in assigned_sub_ids:
-            raise HTTPException(status_code=403, detail="You can create tests ONLY for your assigned subjects.")
+    sec = (data.section or "All").strip()
+    if sec != "All":
+        sec = sec.upper()
+    lec = verify_lecturer_assignment(current_user, db, subject_id=data.subject_id, section=sec)
+    target_cat = normalize_learner_category(data.learner_category, allow_all=True)
 
     computed_total = sum((q.marks or 2.0) for q in data.questions)
     new_test = OnlineTest(
         title=data.title.strip(),
         subject_id=data.subject_id,
-        section=data.section,
+        section=sec,
+        learner_category=target_cat,
         created_by=lec.id,
         duration_minutes=data.duration_minutes,
         total_marks=computed_total if computed_total > 0 else data.total_marks,
@@ -763,7 +760,7 @@ def create_online_test(
 
     db.commit()
     cache.clear()
-    return {"message": "Subject-specific online test published successfully.", "id": new_test.id}
+    return {"message": f"Online test published for {target_cat}.", "id": new_test.id, "learner_category": target_cat}
 
 @router.delete("/tests/{test_id}")
 def delete_lecturer_test(
@@ -1117,5 +1114,402 @@ def get_lecturer_attendance(
             }
             for r in filtered[:200]
         ]
+    }
+
+
+# ----------------------------------------------------
+# 10. STUDY TIMETABLES (PER CATEGORY, ASSIGNED SUBJECT & SECTION)
+# ----------------------------------------------------
+def _serialize_study_timetable(entry: StudyTimetable) -> Dict[str, Any]:
+    mat = entry.material
+    return {
+        "id": entry.id,
+        "lecturer_id": entry.lecturer_id,
+        "lecturer_name": entry.lecturer.user.name if entry.lecturer and entry.lecturer.user else "Faculty",
+        "subject_id": entry.subject_id,
+        "subject_name": entry.subject.name if entry.subject else "",
+        "subject_code": entry.subject.code if entry.subject else "",
+        "section": entry.section,
+        "learner_category": entry.learner_category,
+        "day_of_week": entry.day_of_week,
+        "time_slot": entry.time_slot,
+        "topic": entry.topic,
+        "activity": entry.activity,
+        "material_id": entry.material_id,
+        "material_title": mat.title if mat else None,
+        "material_url": entry.material_url,
+        "created_at": entry.created_at.isoformat() if entry.created_at else None,
+    }
+
+
+def _validate_study_category(cat: str) -> str:
+    norm = normalize_learner_category(cat, allow_all=False)
+    if norm not in LEARNER_CATEGORIES:
+        raise HTTPException(status_code=400, detail="Learner category must be Slow Learner, Average Learner, or Fast Learner.")
+    return norm
+
+
+@router.get("/study-timetables")
+def get_lecturer_study_timetables(
+    subject_id: Optional[int] = Query(None),
+    section: Optional[str] = Query(None),
+    learner_category: Optional[str] = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    lec = verify_lecturer_assignment(current_user, db)
+    if subject_id or (section and section != "All"):
+        verify_lecturer_assignment(current_user, db, subject_id=subject_id, section=section)
+
+    query = db.query(StudyTimetable)
+    if current_user.role != "admin":
+        assigns = db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()
+        allowed_sub_ids = {a.subject_id for a in assigns}
+        query = query.filter(StudyTimetable.lecturer_id == lec.id)
+        if allowed_sub_ids:
+            query = query.filter(StudyTimetable.subject_id.in_(allowed_sub_ids))
+
+    if subject_id:
+        query = query.filter(StudyTimetable.subject_id == subject_id)
+    if section and section != "All":
+        query = query.filter(StudyTimetable.section == section.strip().upper())
+    if learner_category and learner_category != "All":
+        query = query.filter(StudyTimetable.learner_category == normalize_learner_category(learner_category, allow_all=False))
+
+    entries = query.order_by(StudyTimetable.subject_id, StudyTimetable.section, StudyTimetable.learner_category, StudyTimetable.id).all()
+    return {"entries": [_serialize_study_timetable(e) for e in entries]}
+
+
+@router.post("/study-timetables", status_code=status.HTTP_201_CREATED)
+def create_lecturer_study_timetable(
+    payload: StudyTimetableCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    sec = payload.section.strip().upper()
+    if sec not in ("A", "B", "C"):
+        raise HTTPException(status_code=400, detail="Section must be A, B, or C.")
+    lec = verify_lecturer_assignment(current_user, db, subject_id=payload.subject_id, section=sec)
+    cat = _validate_study_category(payload.learner_category)
+
+    if payload.material_id is not None:
+        mat = db.query(StudyMaterial).filter(StudyMaterial.id == payload.material_id).first()
+        if not mat:
+            raise HTTPException(status_code=404, detail="Selected study material not found.")
+
+    entry = StudyTimetable(
+        lecturer_id=lec.id,
+        subject_id=payload.subject_id,
+        section=sec,
+        learner_category=cat,
+        day_of_week=payload.day_of_week.strip(),
+        time_slot=payload.time_slot.strip(),
+        topic=payload.topic.strip(),
+        activity=payload.activity.strip(),
+        material_id=payload.material_id,
+        material_url=(payload.material_url or "").strip() or None,
+    )
+    db.add(entry)
+    db.add(ActivityLog(
+        user_id=current_user.id,
+        user_name=current_user.name,
+        action="Created Study Timetable Entry",
+        details=f"Subject ID {payload.subject_id}, Sec {sec}, {cat}: {entry.topic}"
+    ))
+    db.commit()
+    db.refresh(entry)
+    return {"success": True, "entry": _serialize_study_timetable(entry)}
+
+
+@router.put("/study-timetables/{entry_id}")
+def update_lecturer_study_timetable(
+    entry_id: int,
+    payload: StudyTimetableUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    entry = db.query(StudyTimetable).filter(StudyTimetable.id == entry_id).first()
+    if not entry:
+        raise HTTPException(status_code=404, detail="Study timetable entry not found.")
+
+    lec = verify_lecturer_assignment(current_user, db)
+    if current_user.role != "admin" and entry.lecturer_id != lec.id:
+        raise HTTPException(status_code=403, detail="You can only modify your own study timetable entries.")
+
+    target_subject = payload.subject_id if payload.subject_id is not None else entry.subject_id
+    target_section = payload.section.strip().upper() if payload.section is not None else entry.section
+    if target_section not in ("A", "B", "C"):
+        raise HTTPException(status_code=400, detail="Section must be A, B, or C.")
+    verify_lecturer_assignment(current_user, db, subject_id=target_subject, section=target_section)
+
+    entry.subject_id = target_subject
+    entry.section = target_section
+    if payload.learner_category is not None:
+        entry.learner_category = _validate_study_category(payload.learner_category)
+    if payload.day_of_week is not None:
+        entry.day_of_week = payload.day_of_week.strip()
+    if payload.time_slot is not None:
+        entry.time_slot = payload.time_slot.strip()
+    if payload.topic is not None:
+        entry.topic = payload.topic.strip()
+    if payload.activity is not None:
+        entry.activity = payload.activity.strip()
+    if payload.material_id is not None:
+        mat = db.query(StudyMaterial).filter(StudyMaterial.id == payload.material_id).first()
+        if not mat:
+            raise HTTPException(status_code=404, detail="Selected study material not found.")
+        entry.material_id = payload.material_id
+    elif payload.material_id is None and "material_id" in getattr(payload, "model_fields_set", set()):
+        entry.material_id = None
+    if payload.material_url is not None:
+        entry.material_url = payload.material_url.strip() or None
+    entry.updated_at = datetime.utcnow()
+
+    db.commit()
+    db.refresh(entry)
+    return {"success": True, "entry": _serialize_study_timetable(entry)}
+
+
+@router.delete("/study-timetables/{entry_id}")
+def delete_lecturer_study_timetable(
+    entry_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    entry = db.query(StudyTimetable).filter(StudyTimetable.id == entry_id).first()
+    if not entry:
+        raise HTTPException(status_code=404, detail="Study timetable entry not found.")
+
+    lec = verify_lecturer_assignment(current_user, db, subject_id=entry.subject_id, section=entry.section)
+    if current_user.role != "admin" and entry.lecturer_id != lec.id:
+        raise HTTPException(status_code=403, detail="You can only delete your own study timetable entries.")
+
+    db.delete(entry)
+    db.commit()
+    return {"success": True, "message": "Study timetable entry deleted."}
+
+
+# ----------------------------------------------------
+# 11. CATEGORY-WISE ASSIGNMENTS & SUBMISSION GRADING
+# ----------------------------------------------------
+def _parse_assignment_due_date(raw: str) -> datetime:
+    s = (raw or "").strip()
+    if not s:
+        raise HTTPException(status_code=400, detail="Due date is required.")
+    try:
+        if len(s) == 10:
+            return datetime.strptime(s, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+        if s.endswith("Z"):
+            s = s[:-1]
+        return datetime.fromisoformat(s)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid due date format. Use YYYY-MM-DD or ISO datetime.")
+
+
+@router.get("/assignments")
+def get_lecturer_assignments(
+    subject_id: Optional[int] = Query(None),
+    learner_category: Optional[str] = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    lec = verify_lecturer_assignment(current_user, db)
+    query = db.query(CategoryAssignment)
+    if current_user.role != "admin":
+        assigns = db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()
+        sub_ids = {a.subject_id for a in assigns}
+        query = query.filter(CategoryAssignment.lecturer_id == lec.id)
+        if sub_ids:
+            query = query.filter(CategoryAssignment.subject_id.in_(sub_ids))
+
+    if subject_id:
+        query = query.filter(CategoryAssignment.subject_id == subject_id)
+    if learner_category and learner_category != "Everything":
+        query = query.filter(CategoryAssignment.learner_category == normalize_learner_category(learner_category, allow_all=True))
+
+    assignments = query.order_by(CategoryAssignment.created_at.desc()).all()
+    items = []
+    for a in assignments:
+        subs = a.submissions or []
+        items.append({
+            "id": a.id,
+            "title": a.title,
+            "subject_id": a.subject_id,
+            "subject_name": a.subject.name if a.subject else "",
+            "subject_code": a.subject.code if a.subject else "",
+            "section": a.section,
+            "learner_category": a.learner_category,
+            "questions": a.questions,
+            "max_marks": a.max_marks,
+            "due_date": a.due_date.isoformat() if a.due_date else None,
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+            "submissions_count": len(subs),
+            "graded_count": sum(1 for s in subs if s.status == "Graded"),
+        })
+    return {"assignments": items}
+
+
+@router.post("/assignments", status_code=status.HTTP_201_CREATED)
+def create_lecturer_assignment(
+    payload: CategoryAssignmentCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    sec = (payload.section or "All").strip()
+    if sec != "All":
+        sec = sec.upper()
+        if sec not in ("A", "B", "C"):
+            raise HTTPException(status_code=400, detail="Section must be A, B, C, or All.")
+
+    lec = verify_lecturer_assignment(current_user, db, subject_id=payload.subject_id, section=sec)
+    cat = normalize_learner_category(payload.learner_category, allow_all=True)
+    due_dt = _parse_assignment_due_date(payload.due_date)
+    if payload.max_marks <= 0:
+        raise HTTPException(status_code=400, detail="Maximum marks must be positive.")
+
+    item = CategoryAssignment(
+        lecturer_id=lec.id,
+        subject_id=payload.subject_id,
+        section=sec,
+        learner_category=cat,
+        title=payload.title.strip(),
+        questions=payload.questions.strip(),
+        max_marks=payload.max_marks,
+        due_date=due_dt,
+    )
+    db.add(item)
+    db.add(ActivityLog(
+        user_id=current_user.id,
+        user_name=current_user.name,
+        action="Created Category Assignment",
+        details=f"'{item.title}' for {cat} (Sec {sec})"
+    ))
+    db.commit()
+    db.refresh(item)
+    return {
+        "success": True,
+        "assignment": {
+            "id": item.id,
+            "title": item.title,
+            "subject_id": item.subject_id,
+            "subject_name": item.subject.name if item.subject else "",
+            "subject_code": item.subject.code if item.subject else "",
+            "section": item.section,
+            "learner_category": item.learner_category,
+            "questions": item.questions,
+            "max_marks": item.max_marks,
+            "due_date": item.due_date.isoformat(),
+        }
+    }
+
+
+@router.delete("/assignments/{assignment_id}")
+def delete_lecturer_assignment(
+    assignment_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    item = db.query(CategoryAssignment).filter(CategoryAssignment.id == assignment_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Assignment not found.")
+    lec = verify_lecturer_assignment(current_user, db, subject_id=item.subject_id, section=item.section)
+    if current_user.role != "admin" and item.lecturer_id != lec.id:
+        raise HTTPException(status_code=403, detail="You can only delete assignments you created.")
+    db.delete(item)
+    db.commit()
+    return {"success": True, "message": "Assignment deleted."}
+
+
+@router.get("/assignments/{assignment_id}/submissions")
+def get_assignment_submissions(
+    assignment_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    item = db.query(CategoryAssignment).filter(CategoryAssignment.id == assignment_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Assignment not found.")
+    lec = verify_lecturer_assignment(current_user, db, subject_id=item.subject_id, section=item.section)
+    if current_user.role != "admin" and item.lecturer_id != lec.id:
+        raise HTTPException(status_code=403, detail="Access denied for this assignment's submissions.")
+
+    subs = (
+        db.query(AssignmentSubmission)
+        .filter(AssignmentSubmission.assignment_id == assignment_id)
+        .order_by(AssignmentSubmission.submitted_at.desc())
+        .all()
+    )
+    return {
+        "assignment": {
+            "id": item.id,
+            "title": item.title,
+            "subject_name": item.subject.name if item.subject else "",
+            "subject_code": item.subject.code if item.subject else "",
+            "section": item.section,
+            "learner_category": item.learner_category,
+            "max_marks": item.max_marks,
+            "due_date": item.due_date.isoformat() if item.due_date else None,
+        },
+        "submissions": [
+            {
+                "id": s.id,
+                "student_id": s.student_id,
+                "student_name": s.student.name if s.student else "",
+                "usn": s.student.usn if s.student else "",
+                "section": s.student.section if s.student else "",
+                "submission_text": s.submission_text,
+                "file_url": s.file_url,
+                "file_type": s.file_type,
+                "marks": s.marks,
+                "remarks": s.remarks,
+                "status": s.status,
+                "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None,
+                "graded_at": s.graded_at.isoformat() if s.graded_at else None,
+            }
+            for s in subs
+        ]
+    }
+
+
+@router.put("/assignments/submissions/{submission_id}/grade")
+def grade_assignment_submission(
+    submission_id: int,
+    payload: AssignmentGradeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    sub = db.query(AssignmentSubmission).filter(AssignmentSubmission.id == submission_id).first()
+    if not sub:
+        raise HTTPException(status_code=404, detail="Submission not found.")
+    item = sub.assignment
+    if not item:
+        raise HTTPException(status_code=404, detail="Parent assignment not found.")
+    lec = verify_lecturer_assignment(current_user, db, subject_id=item.subject_id, section=item.section)
+    if current_user.role != "admin" and item.lecturer_id != lec.id:
+        raise HTTPException(status_code=403, detail="You can only grade submissions for your own assignments.")
+
+    if payload.marks < 0 or payload.marks > (item.max_marks or 20.0):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Marks must be between 0 and {item.max_marks}."
+        )
+
+    sub.marks = round(float(payload.marks), 2)
+    sub.remarks = (payload.remarks or "").strip() or None
+    sub.status = "Graded"
+    sub.graded_by = lec.id
+    sub.graded_at = datetime.utcnow()
+    db.commit()
+    db.refresh(sub)
+
+    return {
+        "success": True,
+        "submission": {
+            "id": sub.id,
+            "marks": sub.marks,
+            "remarks": sub.remarks,
+            "status": sub.status,
+            "graded_at": sub.graded_at.isoformat(),
+        }
     }
 

@@ -20,7 +20,8 @@ from auth import (
     create_access_token,
     get_current_user,
     hash_password,
-    verify_password
+    verify_password,
+    is_demo_login_enabled
 )
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -458,8 +459,14 @@ def logout(response: Response):
 
 
 # ====================================================
-# 8. 1-CLICK DEMO LOGIN (PRESERVED FOR EVALUATOR EASE)
+# 8. 1-CLICK DEMO LOGIN (GATED BY ENABLE_DEMO_LOGIN)
 # ====================================================
+@router.get("/demo-status")
+def get_demo_login_status():
+    """Reports whether 1-click demo login is enabled in this environment."""
+    return {"enabled": is_demo_login_enabled()}
+
+
 @router.post("/demo-login", response_model=LoginResponse)
 def demo_login(
     req: DemoLoginRequest,
@@ -468,7 +475,13 @@ def demo_login(
 ):
     """
     1-Click Quick Login for testing and demonstrating Admin, Lecturer, and Student portals.
+    Disabled by default unless ENABLE_DEMO_LOGIN=true.
     """
+    if not is_demo_login_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo login is disabled in this environment."
+        )
     user = None
     role = req.role.lower()
 
@@ -554,8 +567,13 @@ def demo_login(
 @router.get("/demo-accounts")
 def get_demo_accounts(db: Session = Depends(get_db)):
     """
-    Provides demo accounts list for the login page switcher.
+    Provides demo accounts list when ENABLE_DEMO_LOGIN is enabled.
     """
+    if not is_demo_login_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo accounts endpoint is disabled in this environment."
+        )
     admin = db.query(User).filter(User.role == "admin").first()
     lecturers = (
         db.query(User, Lecturer.employee_id, Lecturer.department)
