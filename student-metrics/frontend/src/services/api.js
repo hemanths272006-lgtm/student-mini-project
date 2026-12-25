@@ -463,6 +463,11 @@ export const LecturerService = {
     return res.data;
   },
 
+  getAssignmentsTracker: async (params = {}) => {
+    const res = await api.get('/lecturer/assignments/tracker', { params });
+    return res.data;
+  },
+
   gradeAssignmentSubmission: async (submissionId, data) => {
     const res = await api.put(`/lecturer/assignments/submissions/${submissionId}/grade`, data);
     return res.data;

@@ -1587,23 +1587,37 @@ def ensure_vtu_upgrade_data(db: Session):
             db.flush()
             created_assignments.append(a_row)
             existing_assign_cats.add((sub_obj.id, cat))
-    if created_assignments:
-        # Add one sample submission on the first assignment so lecturers see submission + grading immediately
-        first_stu = all_students_sec_a[0] if all_students_sec_a else db.query(Student).first()
-        if first_stu and created_assignments:
-            first_a = created_assignments[0]
-            already_sub = db.query(AssignmentSubmission).filter(
-                AssignmentSubmission.assignment_id == first_a.id,
-                AssignmentSubmission.student_id == first_stu.id
-            ).first()
-            if not already_sub:
-                db.add(AssignmentSubmission(
-                    assignment_id=first_a.id,
-                    student_id=first_stu.id,
-                    submission_text="1. Waterfall phases: Requirements -> Design -> Implementation -> Testing -> Maintenance.\n2. Functional defines system actions (e.g. submit quiz), while non-functional defines quality attributes (e.g. <200ms latency, 99.9% uptime).",
-                    status="Submitted",
-                    submitted_at=datetime.utcnow() - timedelta(hours=3)
-                ))
+    # Ensure sample submissions exist for Slow, Average, and Fast Learner assignments
+    from analysis import get_student_category_for_subject
+    all_sec_students = db.query(Student).filter(Student.section.in_(["A", "B", "C"])).order_by(Student.id).all()
+    target_assigns = created_assignments or db.query(CategoryAssignment).all()
+    sample_texts = {
+        "Slow Learner": "1. Waterfall phases: Requirements -> Design -> Implementation -> Testing -> Maintenance.\n2. Functional specifies user actions; Non-functional specifies latency, security, and availability.",
+        "Average Learner": "1. Actors: Student, Lecturer, System. Primary Use Cases: Attempt Quiz, Auto-Grade, Publish Test.\n2. Retrospectives identify bottlenecks each sprint and adjust velocity sustainably.",
+        "Fast Learner": "1. Intermediate COCOMO E = 3.6 * (42)^1.20 * EAF yields ~319 person-months.\n2. Event-driven microservices reduce inter-service coupling and isolate fault blast radius compared to a shared-DB monolith.",
+    }
+    subs_seeded = 0
+    for a_row in target_assigns:
+        if db.query(AssignmentSubmission).filter(AssignmentSubmission.assignment_id == a_row.id).count() >= 1:
+            continue
+        chosen_stu = None
+        for stu in all_sec_students:
+            if a_row.section != "All" and stu.section != a_row.section:
+                continue
+            cat = get_student_category_for_subject(stu.id, a_row.subject_id, db)
+            if a_row.learner_category == "All" or cat == a_row.learner_category:
+                chosen_stu = stu
+                break
+        if chosen_stu:
+            db.add(AssignmentSubmission(
+                assignment_id=a_row.id,
+                student_id=chosen_stu.id,
+                submission_text=sample_texts.get(a_row.learner_category, "Completed assignment solutions submitted for faculty review."),
+                status="Submitted",
+                submitted_at=datetime.utcnow() - timedelta(hours=3)
+            ))
+            subs_seeded += 1
+    if created_assignments or subs_seeded > 0:
         db.commit()
-        print(f"Seeded {len(created_assignments)} sample CategoryAssignments.")
+        print(f"Seeded {len(created_assignments)} CategoryAssignments and {subs_seeded} matching sample submissions.")
 

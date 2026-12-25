@@ -20,7 +20,8 @@ from schemas import (
 )
 from auth import require_roles, get_current_user, verify_lecturer_assignment
 from analysis import (
-    LEARNER_CATEGORIES, classify_learner, calculate_learning_trend, compute_student_metrics,
+    LEARNER_CATEGORIES, classify_learner, classify_subject_learner,
+    calculate_learning_trend, compute_student_metrics,
     batch_compute_students_metrics, normalize_learner_category
 )
 from material_utils import get_file_metadata
@@ -1306,6 +1307,146 @@ def _parse_assignment_due_date(raw: str) -> datetime:
         raise HTTPException(status_code=400, detail="Invalid due date format. Use YYYY-MM-DD or ISO datetime.")
 
 
+def _compute_assignment_roster(
+    item: CategoryAssignment,
+    lec: Lecturer,
+    current_user: User,
+    db: Session,
+    all_students_cache: Optional[List[Student]] = None,
+    subject_marks_cache: Optional[Dict[int, Dict[int, List[float]]]] = None,
+    lecturer_assigns_cache: Optional[List[SubjectAssignment]] = None,
+):
+    """Computes Submitted vs Not Submitted students & Slow/Average/Fast breakdown for an assignment."""
+    if item.section and item.section != "All":
+        target_sections = [item.section.strip().upper()]
+    elif current_user.role == "admin":
+        target_sections = ["A", "B", "C"]
+    else:
+        assigns = (
+            [a for a in lecturer_assigns_cache if a.subject_id == item.subject_id]
+            if lecturer_assigns_cache is not None
+            else db.query(SubjectAssignment).filter(
+                SubjectAssignment.lecturer_id == lec.id,
+                SubjectAssignment.subject_id == item.subject_id,
+            ).all()
+        )
+        secs = {a.section for a in assigns}
+        target_sections = ["A", "B", "C"] if ("All" in secs or not secs) else sorted(secs)
+
+    if all_students_cache is not None:
+        students = [s for s in all_students_cache if s.section in target_sections]
+    else:
+        students = (
+            db.query(Student)
+            .filter(Student.section.in_(target_sections))
+            .order_by(Student.section, Student.usn)
+            .all()
+        )
+
+    if subject_marks_cache is not None and item.subject_id in subject_marks_cache:
+        marks_by_student = subject_marks_cache[item.subject_id]
+    else:
+        marks_rows = db.query(Mark.student_id, Mark.score).filter(Mark.subject_id == item.subject_id).all()
+        marks_by_student: Dict[int, List[float]] = {}
+        for m in marks_rows:
+            marks_by_student.setdefault(m.student_id, []).append(float(m.score))
+        if subject_marks_cache is not None:
+            subject_marks_cache[item.subject_id] = marks_by_student
+
+    subs_by_sid = {s.student_id: s for s in (item.submissions or [])}
+    submitted_students = []
+    not_submitted_students = []
+    seen_sids = set()
+    by_category = {
+        cat: {"submitted": 0, "not_submitted": 0, "total": 0}
+        for cat in LEARNER_CATEGORIES
+    }
+
+    for stu in students:
+        scores = marks_by_student.get(stu.id, [])
+        cat = classify_subject_learner(scores)
+        avg = round(sum(scores) / len(scores), 1) if scores else None
+        sub = subs_by_sid.get(stu.id)
+        if item.learner_category != "All" and cat != item.learner_category and sub is None:
+            continue
+
+        seen_sids.add(stu.id)
+        bucket = by_category.setdefault(cat, {"submitted": 0, "not_submitted": 0, "total": 0})
+        bucket["total"] += 1
+        if sub is not None:
+            bucket["submitted"] += 1
+            submitted_students.append({
+                "id": sub.id,
+                "student_id": stu.id,
+                "student_name": stu.name,
+                "usn": stu.usn,
+                "section": stu.section,
+                "learner_category": cat,
+                "subject_average": avg,
+                "submission_text": sub.submission_text,
+                "file_url": sub.file_url,
+                "file_type": sub.file_type,
+                "marks": sub.marks,
+                "remarks": sub.remarks,
+                "status": sub.status,
+                "submitted_at": sub.submitted_at.isoformat() if sub.submitted_at else None,
+                "graded_at": sub.graded_at.isoformat() if sub.graded_at else None,
+            })
+        else:
+            bucket["not_submitted"] += 1
+            not_submitted_students.append({
+                "student_id": stu.id,
+                "student_name": stu.name,
+                "usn": stu.usn,
+                "section": stu.section,
+                "learner_category": cat,
+                "subject_average": avg,
+                "status": "Not Submitted",
+            })
+
+    # Include any submission from a student outside target_sections
+    for sid, sub in subs_by_sid.items():
+        if sid not in seen_sids and sub.student:
+            stu = sub.student
+            scores = marks_by_student.get(stu.id, [])
+            cat = classify_subject_learner(scores)
+            avg = round(sum(scores) / len(scores), 1) if scores else None
+            bucket = by_category.setdefault(cat, {"submitted": 0, "not_submitted": 0, "total": 0})
+            bucket["total"] += 1
+            bucket["submitted"] += 1
+            submitted_students.append({
+                "id": sub.id,
+                "student_id": stu.id,
+                "student_name": stu.name,
+                "usn": stu.usn,
+                "section": stu.section,
+                "learner_category": cat,
+                "subject_average": avg,
+                "submission_text": sub.submission_text,
+                "file_url": sub.file_url,
+                "file_type": sub.file_type,
+                "marks": sub.marks,
+                "remarks": sub.remarks,
+                "status": sub.status,
+                "submitted_at": sub.submitted_at.isoformat() if sub.submitted_at else None,
+                "graded_at": sub.graded_at.isoformat() if sub.graded_at else None,
+            })
+
+    submitted_students.sort(key=lambda x: x.get("submitted_at") or "", reverse=True)
+    return {
+        "submitted_students": submitted_students,
+        "not_submitted_students": not_submitted_students,
+        "by_category": by_category,
+        "summary": {
+            "total_students": len(submitted_students) + len(not_submitted_students),
+            "submitted_count": len(submitted_students),
+            "not_submitted_count": len(not_submitted_students),
+            "graded_count": sum(1 for s in submitted_students if s.get("status") == "Graded"),
+            "by_category": by_category,
+        },
+    }
+
+
 @router.get("/assignments")
 def get_lecturer_assignments(
     subject_id: Optional[int] = Query(None),
@@ -1314,9 +1455,9 @@ def get_lecturer_assignments(
     db: Session = Depends(get_db)
 ):
     lec = verify_lecturer_assignment(current_user, db)
+    assigns = db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()
     query = db.query(CategoryAssignment)
     if current_user.role != "admin":
-        assigns = db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()
         sub_ids = {a.subject_id for a in assigns}
         query = query.filter(CategoryAssignment.lecturer_id == lec.id)
         if sub_ids:
@@ -1328,9 +1469,18 @@ def get_lecturer_assignments(
         query = query.filter(CategoryAssignment.learner_category == normalize_learner_category(learner_category, allow_all=True))
 
     assignments = query.order_by(CategoryAssignment.created_at.desc()).all()
+    all_students_cache = db.query(Student).order_by(Student.section, Student.usn).all()
+    subject_marks_cache: Dict[int, Dict[int, List[float]]] = {}
+
     items = []
     for a in assignments:
-        subs = a.submissions or []
+        roster = _compute_assignment_roster(
+            a, lec, current_user, db,
+            all_students_cache=all_students_cache,
+            subject_marks_cache=subject_marks_cache,
+            lecturer_assigns_cache=assigns,
+        )
+        summary = roster["summary"]
         items.append({
             "id": a.id,
             "title": a.title,
@@ -1343,10 +1493,102 @@ def get_lecturer_assignments(
             "max_marks": a.max_marks,
             "due_date": a.due_date.isoformat() if a.due_date else None,
             "created_at": a.created_at.isoformat() if a.created_at else None,
-            "submissions_count": len(subs),
-            "graded_count": sum(1 for s in subs if s.status == "Graded"),
+            "submissions_count": summary["submitted_count"],
+            "not_submitted_count": summary["not_submitted_count"],
+            "target_students_count": summary["total_students"],
+            "graded_count": summary["graded_count"],
+            "category_breakdown": summary["by_category"],
         })
     return {"assignments": items}
+
+
+@router.get("/assignments/tracker")
+def get_assignments_submission_tracker(
+    subject_id: Optional[int] = Query(None),
+    section: Optional[str] = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Lists every submitted and non-submitted student across all three
+    Slow Learner, Average Learner, and Fast Learner assignment portals.
+    """
+    lec = verify_lecturer_assignment(current_user, db)
+    assigns = db.query(SubjectAssignment).filter(SubjectAssignment.lecturer_id == lec.id).all()
+    query = db.query(CategoryAssignment)
+    if current_user.role != "admin":
+        sub_ids = {a.subject_id for a in assigns}
+        query = query.filter(CategoryAssignment.lecturer_id == lec.id)
+        if sub_ids:
+            query = query.filter(CategoryAssignment.subject_id.in_(sub_ids))
+
+    if subject_id:
+        query = query.filter(CategoryAssignment.subject_id == subject_id)
+    if section and section != "All":
+        sec_clean = section.strip().upper()
+        query = query.filter(CategoryAssignment.section.in_(["All", sec_clean]))
+
+    assignments = query.order_by(CategoryAssignment.created_at.desc()).all()
+    all_students_cache = db.query(Student).order_by(Student.section, Student.usn).all()
+    subject_marks_cache: Dict[int, Dict[int, List[float]]] = {}
+
+    portals: Dict[str, Dict[str, Any]] = {
+        cat: {
+            "category": cat,
+            "submitted": [],
+            "not_submitted": [],
+            "submitted_count": 0,
+            "not_submitted_count": 0,
+            "graded_count": 0,
+            "assignments_count": 0,
+        }
+        for cat in LEARNER_CATEGORIES
+    }
+
+    for a in assignments:
+        roster = _compute_assignment_roster(
+            a, lec, current_user, db,
+            all_students_cache=all_students_cache,
+            subject_marks_cache=subject_marks_cache,
+            lecturer_assigns_cache=assigns,
+        )
+        sec_filter = section.strip().upper() if (section and section != "All") else None
+
+        if a.learner_category in portals:
+            portals[a.learner_category]["assignments_count"] += 1
+        elif a.learner_category == "All":
+            for cat in LEARNER_CATEGORIES:
+                portals[cat]["assignments_count"] += 1
+
+        common_meta = {
+            "assignment_id": a.id,
+            "assignment_title": a.title,
+            "assignment_category": a.learner_category,
+            "subject_id": a.subject_id,
+            "subject_name": a.subject.name if a.subject else "",
+            "subject_code": a.subject.code if a.subject else "",
+            "max_marks": a.max_marks,
+            "due_date": a.due_date.isoformat() if a.due_date else None,
+        }
+
+        for row in roster["submitted_students"]:
+            if sec_filter and row["section"] != sec_filter:
+                continue
+            cat_key = row["learner_category"] if row["learner_category"] in portals else "Average Learner"
+            portals[cat_key]["submitted"].append({**common_meta, **row, "submission_id": row["id"]})
+
+        for row in roster["not_submitted_students"]:
+            if sec_filter and row["section"] != sec_filter:
+                continue
+            cat_key = row["learner_category"] if row["learner_category"] in portals else "Average Learner"
+            portals[cat_key]["not_submitted"].append({**common_meta, **row})
+
+    for cat, pdata in portals.items():
+        pdata["submitted_count"] = len(pdata["submitted"])
+        pdata["not_submitted_count"] = len(pdata["not_submitted"])
+        pdata["graded_count"] = sum(1 for r in pdata["submitted"] if r.get("status") == "Graded")
+
+    return {"portals": portals}
 
 
 @router.post("/assignments", status_code=status.HTTP_201_CREATED)
@@ -1433,12 +1675,7 @@ def get_assignment_submissions(
     if current_user.role != "admin" and item.lecturer_id != lec.id:
         raise HTTPException(status_code=403, detail="Access denied for this assignment's submissions.")
 
-    subs = (
-        db.query(AssignmentSubmission)
-        .filter(AssignmentSubmission.assignment_id == assignment_id)
-        .order_by(AssignmentSubmission.submitted_at.desc())
-        .all()
-    )
+    roster = _compute_assignment_roster(item, lec, current_user, db)
     return {
         "assignment": {
             "id": item.id,
@@ -1450,24 +1687,10 @@ def get_assignment_submissions(
             "max_marks": item.max_marks,
             "due_date": item.due_date.isoformat() if item.due_date else None,
         },
-        "submissions": [
-            {
-                "id": s.id,
-                "student_id": s.student_id,
-                "student_name": s.student.name if s.student else "",
-                "usn": s.student.usn if s.student else "",
-                "section": s.student.section if s.student else "",
-                "submission_text": s.submission_text,
-                "file_url": s.file_url,
-                "file_type": s.file_type,
-                "marks": s.marks,
-                "remarks": s.remarks,
-                "status": s.status,
-                "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None,
-                "graded_at": s.graded_at.isoformat() if s.graded_at else None,
-            }
-            for s in subs
-        ]
+        "summary": roster["summary"],
+        "submissions": roster["submitted_students"],
+        "submitted_students": roster["submitted_students"],
+        "not_submitted_students": roster["not_submitted_students"],
     }
 
 
